@@ -445,9 +445,15 @@
         .inline-duration-select { min-width: 64px; }
 
         .inline-entry-mode-select {
-            width: 72px;
+            width: 60px;
             height: 30px;
-            padding: 5px 6px;
+            padding: 5px 16px 5px 4px;
+            appearance: none;
+            background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                linear-gradient(135deg, currentColor 50%, transparent 50%);
+            background-position: calc(100% - 8px) center, calc(100% - 4px) center;
+            background-size: 4px 4px;
+            background-repeat: no-repeat;
         }
 
         .student {

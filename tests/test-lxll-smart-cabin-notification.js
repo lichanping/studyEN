@@ -206,6 +206,9 @@ test('selector is LXLL-only, compact, accessible and grouped with the send butto
     const options = JSON.parse(optionsSource[1]);
     assert(options.every(([, label]) => [...label].length <= 3), '入口选项文字不得超过 3 字');
     const selectorWidth = files.schedule.match(/\.inline-entry-mode-select\s*\{[^}]*width:\s*(\d+)px/);
-    assert(selectorWidth && Number(selectorWidth[1]) <= 72, '入口选择框应缩窄到不超过 72px');
+    assert(selectorWidth && Number(selectorWidth[1]) <= 60, '入口选择框应缩窄到不超过 60px');
+    const selectorStyle = files.schedule.match(/\.inline-entry-mode-select\s*\{([^}]*width:[^}]*)\}/)[1];
+    assert.match(selectorStyle, /appearance:\s*none/, '移除原生箭头预留的不可控间距');
+    assert.match(selectorStyle, /background-image:/, '压缩间距后仍应保留下拉箭头');
     assert.match(files.schedule, /\.action-group\.has-entry-mode\s*\{[^}]*flex-wrap:\s*wrap/);
 });
