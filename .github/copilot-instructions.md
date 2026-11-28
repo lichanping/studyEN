@@ -14,41 +14,41 @@ These instructions apply to all coding tasks in this repository.
 
 ### 提交和推送授权规则
 
-默认情况下，执行 `git commit` 和 `git push` 前必须先向用户展示待提交内容、commit message 和推送目标，并获得明确确认。若本次请求要求“创建/更新 PR 并获取或测试 Preview URL”（包括“当前 PR 加上功能，部署 Preview 后自测”等同义表达），按下述“一次性端到端授权”处理，不再逐步等待提交或推送确认。
+Autopilot 模式下，本仓库默认授权 agent 完成当前任务所需的 `git commit`、`git push`、创建/更新 PR 和 Preview 部署，无需逐步确认，也无需用户在每轮修改后重复要求提交、推送或部署。用户明确要求仅评审、仅方案、不提交或不部署时，遵守该限制。
 
-**默认确认流程：**
+**自动提交流程：**
 1. 执行 `git status` 和 `git diff --staged`，展示待提交内容及唯一 commit message。
-2. 等待用户明确确认后执行 `git commit`。
-3. 展示推送远程分支，等待用户明确确认后执行 `git push`。
+2. 相关测试、提交范围及敏感信息检查通过后，直接执行 `git commit`。
+3. 告知目标远程分支后直接执行 `git push`，继续更新 PR 并等待 Preview。
 
-**可直接执行的常规操作**（提交和推送仍遵守上方授权规则）：
+**可直接执行的常规操作**：
 - 分支创建和切换
 - 文件读取和查看
 - 代码分析和调研
 - 文档编写
 
-### 一次性端到端授权（PR + Preview）
+### 自动端到端交付（PR + Preview）
 
-- 用户要求创建或更新 PR 并验证 Preview URL，即授权当前任务自动完成相关的 `commit`、`push`、创建/更新 PR、等待 Preview 和浏览器验收，无需逐步确认。
+- Autopilot 模式下，任务改动默认按本流程自动交付 Preview；用户明确要求创建或更新 PR 并获取/测试 Preview URL 时，同样按本流程执行。浏览器验证范围按实际改动和用户要求确定。
 - 提交前仍必须运行相关测试，核对 `git status`、`git diff --staged`，确认仅包含本次相关文件并完成敏感信息检查；在过程更新中告知待提交文件摘要、唯一 commit message 和目标远程分支，但不暂停等待确认。
 - 推送当前任务工作分支到其已确认的 upstream；已有对应 PR 时更新该 PR，不存在时创建 PR。随后等待 Preview 部署完成，按下方“词库更新验证范围”选择检查方式，并报告 PR URL、Preview URL、已执行检查与未验证项；取得 Preview URL 不等于必须执行浏览器验收。
-- 此授权仅适用于当前任务和当前工作分支，不延续到后续任务；不包含合并 PR、强推、删除分支或其他破坏性操作。用户回复“验收通过”“验收pass”“验收 pass”即另行授权本次已验收 PR 的合并与分支清理，按“Preview 验收后的合并与收尾”执行，无需再要求用户说 merge。
+- 自动交付规则适用于后续 Autopilot 任务及同一 PR 的验收反馈修改，但每次仅提交当前任务相关内容，并独立核对分支与范围；不包含合并 PR、强推、删除分支或其他破坏性操作。用户回复“验收通过”“验收pass”“验收 pass”即另行授权本次已验收 PR 的合并与分支清理，按“Preview 验收后的合并与收尾”执行，无需再要求用户说 merge。
 - 若测试失败、暂存内容包含无关文件或敏感信息、工作区存在无法安全归属的改动、目标分支/远程不明确、推送冲突或出现其他安全风险，停止自动流程并向用户说明阻塞点。
 - Preview 尚未生成时，继续等待对应部署检查；若部署失败或无法取得 Preview URL，应报告 PR 状态和具体阻塞，不得将其表述为验收通过。
 
 ### 提交远程、新建 PR、获取 Preview URL 流程
 
-当用户要求“提交 remote / 新建 PR / 给 preview URL”时，按以下流程执行：
+Autopilot 下的任务交付，或用户要求“提交 remote / 新建 PR / 给 preview URL”时，按以下流程执行：
 
 1. 先确认当前分支和工作区：执行 `git status --short` 和 `git branch --show-current`。
-2. 运行与本次改动直接相关的自测；如果有前端 UI 改动，至少运行对应的 UI 静态测试，并在交付中给出必要回归验收场景。
+2. 运行与本次改动直接相关的自测；如果有前端 UI 改动，至少运行对应的 UI 静态测试，并在 PR 中记录必要回归验收场景。同一内容已通过的测试不重复运行。
 3. 自测通过后，执行 `git add` 暂存本次相关文件。
 4. 执行 `git status` 和 `git diff --staged`，向用户展示待提交内容。
-5. 给出且只给出 1 条简短 commit message，等待用户明确确认后再执行 `git commit`。
-6. commit 后展示将要推送的远程分支，例如 `origin <current-branch>`，等待用户明确确认后再执行 `git push -u origin <current-branch>`。
-7. push 成功后新建 PR；若仓库存在 PR 模板，必须按模板填写，否则使用简洁的 Summary / Tests / Regression Scenarios 结构。
-8. PR 创建后获取并返回 PR URL；等待部署服务生成 preview 后，返回 preview URL。如果暂时没有 preview URL，说明已创建 PR，并告知需要等待对应部署检查完成。
-9. 不要把未确认、未自测通过或与本次任务无关的文件提交进 PR。
+5. 给出且只给出 1 条简短 commit message，直接执行 `git commit`，不暂停等待确认。
+6. commit 后告知目标远程分支，例如 `origin <current-branch>`，直接推送到已确认的 upstream；尚无 upstream 时核对远程后执行 `git push -u origin <current-branch>`。
+7. push 成功后更新已有 PR，不存在时新建 PR；若仓库存在 PR 模板，必须按模板填写，否则使用简洁的 Summary / Tests / Regression Scenarios 结构。
+8. 等待当前 head SHA 对应的 Preview 部署成功，核对受影响页面可访问后，将该页面的 Preview URL 交给用户验收。详细测试证据、PR URL 和未验证项记录在 PR 或过程更新中；成功时最终回复以 Preview URL 为主。部署失败或无法获取链接时明确报告阻塞，不把旧版本链接当作本次部署成功。
+9. 不要把归属不明、未自测通过或与本次任务无关的文件提交进 PR。工具权限拒绝时停止对应操作并报告，不绕过。
 
 ### Preview 验收后的合并与收尾
 
@@ -166,7 +166,7 @@ Apply the following behavior by default in all coding tasks:
 
 ### 快捷触发流程
 
-- 用户输入 `杨开迪词表更新` 时，按以下流程执行，无需用户重复长提示词。该提示词包含本次任务的 PR + Preview 一次性端到端授权，提交和推送仍遵守上文的测试、范围及敏感信息检查要求。
+- 用户输入 `杨开迪词表更新` 时，按以下流程执行，无需用户重复长提示词。该提示词启用本次任务的 PR + Preview 自动端到端交付，提交和推送仍遵守上文的测试、范围及敏感信息检查要求。
 1. 读取 `data/杨开迪-我的/` 中本次新增或替换的 PNG；无法确定本次图片范围时先确认，避免重复处理旧图片。核对全部图片的打印日期一致，以该日期作为上课日期；缺少日期或存在冲突时先询问。
 2. 按分支规约核对当前任务及上一 PR 状态。独立新任务从已同步的 `main` 创建含上课日期的工作分支；同一未合并任务的小修复复用原工作分支，不在 `main` 修改。
 3. 按 TDD first，先添加词目、释义、顺序、单 Tab 格式及册目录的失败测试，再创建 `data/杨开迪-我的/YYYY-MM-DD.txt` 并运行 `npm run build:yang-kaidi-word-manifest` 自动更新清单，不手改 `bookDates`。保留图片原内容，不自行添加词性，不改变已有册编号、记录标识或工资逻辑；已有同日词表不擅自覆盖。
