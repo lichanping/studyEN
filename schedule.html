@@ -445,7 +445,7 @@
         .inline-duration-select { min-width: 64px; }
 
         .inline-entry-mode-select {
-            width: 100px;
+            width: 72px;
             height: 30px;
             padding: 5px 6px;
         }
@@ -2632,7 +2632,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
                 entryModeSelect.title = "上课入口";
                 entryModeSelect.setAttribute("aria-label", "上课入口");
                 entryModeSelect.disabled = disabled;
-                for (const [value, label] of [["tencent", "腾讯会议"], ["cabin", "智练舱"]]) {
+                for (const [value, label] of [["tencent", "腾讯"], ["cabin", "智练舱"]]) {
                     const option = document.createElement("option");
                     option.value = value;
                     option.textContent = label;

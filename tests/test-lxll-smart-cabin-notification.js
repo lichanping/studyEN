@@ -201,6 +201,11 @@ test('selector is LXLL-only, compact, accessible and grouped with the send butto
     assert.match(render, /entryModeSelect\.title = "上课入口"/);
     assert.match(render, /setScheduleEntryMode\(item, entryModeSelect\.value\)/);
     assert.match(render, /noticeGroup\.append\(entryModeSelect, notifyButton\)/);
-    assert.match(files.schedule, /\.inline-entry-mode-select\s*\{[^}]*width:\s*100px/);
+    const optionsSource = render.match(/for \(const \[value, label\] of (\[\[.*?\]\])\)/);
+    assert(optionsSource, '入口选项应存在');
+    const options = JSON.parse(optionsSource[1]);
+    assert(options.every(([, label]) => [...label].length <= 3), '入口选项文字不得超过 3 字');
+    const selectorWidth = files.schedule.match(/\.inline-entry-mode-select\s*\{[^}]*width:\s*(\d+)px/);
+    assert(selectorWidth && Number(selectorWidth[1]) <= 72, '入口选择框应缩窄到不超过 72px');
     assert.match(files.schedule, /\.action-group\.has-entry-mode\s*\{[^}]*flex-wrap:\s*wrap/);
 });
