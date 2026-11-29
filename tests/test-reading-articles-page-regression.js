@@ -1,6 +1,8 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
+const { test } = require("node:test");
 
 function readWorkspaceFile(relPath) {
     return fs.readFileSync(path.resolve(__dirname, "..", relPath), "utf8");
@@ -54,3 +56,29 @@ function run() {
 }
 
 run();
+
+test("M2 audio loops the shared article without autoplay, muting or new UI", () => {
+    const html = readWorkspaceFile("reading-articles/shared.html");
+    const audio = html.match(/<audio\b[^>]*id="article-audio"[^>]*>/)?.[0];
+    assert.ok(audio && /\sloop(?:\s|>)/.test(audio), "shared audio should default to native single-article looping");
+    assert.ok(!/\s(?:autoplay|muted)(?:\s|=|>)/.test(audio), "opening a share must not autoplay or mute it");
+    const panel = html.match(/<section class="reader-panel shared-panel">([\s\S]*?)<\/section>/)?.[1];
+    assert.deepEqual(
+        [...panel.matchAll(/<([a-z][a-z0-9]*)\b/g)].map((match) => match[1]),
+        ["h2", "audio", "pre"],
+        "M2 must retain its existing title, native player and content only"
+    );
+});
+
+test("schedule reading-article entry navigates to the library without replacing reading class", () => {
+    const html = readWorkspaceFile("schedule.html");
+    assert.match(html, /id="navigateToReadClass"[^>]*>阅读课<\/button>\s*<button id="navigateToReadingArticlePage"[^>]*>阅读文章<\/button>/);
+    const handler = html.match(/document\.getElementById\("navigateToReadingArticlePage"\)\.addEventListener\("click", \(\) => \{([\s\S]*?)\}\);/);
+    assert.ok(handler, "new entry should have a click handler");
+    const window = { location: { href: "schedule.html" } };
+    vm.runInNewContext(handler[1], { window });
+    assert.equal(new URL(window.location.href, "https://example.test/schedule.html").pathname, "/reading-articles/index.html");
+    const menu = html.match(/#button-container\s*\{([^}]+)\}/)[1];
+    assert.match(menu, /flex-wrap:\s*wrap/, "navigation should wrap rather than overflow narrow screens");
+    assert.match(menu, /max-width:\s*100%/, "navigation should stay within the page width");
+});

@@ -165,6 +165,8 @@
 
         #button-container {
             display: inline-flex;
+            flex-wrap: wrap;
+            max-width: 100%;
             align-items: center;
             gap: 6px;
             padding: 6px;
@@ -1151,6 +1153,7 @@
             <button id="navigateToFormalClass" type="button">正式课</button>
             <button id="navigateToTiyanClass" type="button">体验课</button>
             <button id="navigateToReadClass" type="button">阅读课</button>
+            <button id="navigateToReadingArticlePage" type="button">阅读文章</button>
             <button id="navigateToScheduleManagePage" type="button">排课学生管理</button>
             <button id="navigateToAntiForgettingPage" type="button">抗遗忘</button>
             <button id="wordSelfCheckButton" type="button">单词自检</button>
@@ -3412,6 +3415,9 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
     document.getElementById("navigateToReadClass").addEventListener("click", commonFunctions.navigateToReadClass);
+    document.getElementById("navigateToReadingArticlePage").addEventListener("click", () => {
+        window.location.href = "reading-articles/index.html";
+    });
     document.getElementById("navigateToScheduleManagePage").addEventListener("click", () => {
         window.location.href = "schedule-students-manage.html";
     });
