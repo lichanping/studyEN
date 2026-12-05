@@ -90,8 +90,8 @@ function initPlatformSelector() {
     select.addEventListener("change", () => {
         const next = normalizePlatformId(select.value);
         localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, next);
-        syncTrialDurationForSelectedStudent();
         updateTrialUserOptions();
+        syncTrialDurationForSelectedStudent();
     });
 }
 
@@ -228,11 +228,12 @@ function updateTrialUserOptions() {
     if (previousValue && appended.has(previousValue)) {
         userNameSelect.value = previousValue;
     }
+    window.APP_MEETING_CONFIG.showEmptyStudentOption(userNameSelect);
 }
 
 // Attach the function to the "load" event of the window
-window.addEventListener("load", updateTrialUserOptions);
 window.addEventListener("load", initPlatformSelector);
+window.addEventListener("load", updateTrialUserOptions);
 window.addEventListener("load", syncTrialDurationForSelectedStudent);
 window.addEventListener("load", () => {
     const userNameSelect = document.getElementById("userName");

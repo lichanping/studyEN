@@ -3457,6 +3457,10 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 
     async function configureLoginCredentialsForCurrentPlatform() {
         const platformId = getCurrentPlatformId();
+        if (platformId === "zhixiaoyi") {
+            window.showToast?.("芝小忆登录暂不支持", 4200);
+            return false;
+        }
         if (platformId === "maisuiyingyu") {
             return safeConfigureMaisuiCredentials();
         }
@@ -3812,6 +3816,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 
     async function fetchCompletedRecordsForSalary(startDate, endDate) {
         const currentPlatformId = getCurrentPlatformId();
+        if (currentPlatformId === "zhixiaoyi") throw new Error(ZHIXIAOYI_SALARY_HINT);
         if (currentPlatformId === "maisuiyingyu") {
             return fetchMaisuiCompletedRecordsForSalary(startDate, endDate);
         }
@@ -4460,6 +4465,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     const viewTotalHoursButton = document.getElementById("viewTotalHoursButton");
     viewTotalHoursButton?.addEventListener("click", async () => {
         await runScheduleQuotaCheck({ silent: false });
+        if (getCurrentPlatformId() === "zhixiaoyi") return;
         await refreshBoardScheduleMatches({ suppressErrorToast: true });
     });
 
@@ -4494,6 +4500,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     const setupLxLoginButton = document.getElementById("setupLxLoginButton");
     setupLxLoginButton?.addEventListener("click", async () => {
         await configureLoginCredentialsForCurrentPlatform();
+        if (getCurrentPlatformId() === "zhixiaoyi") return;
         await window.refreshBoardScheduleMatches?.();
     });
 
@@ -4508,6 +4515,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     }
     updateSalaryPickerVisibility();
 
+    const ZHIXIAOYI_SALARY_HINT = "芝小忆暂不支持线上工资统计，请到正式课页查看本地记录";
     function refreshScheduleSalarySummary() {
         try {
             const periodType = (salaryPeriodType?.value || "month").trim();
@@ -4516,7 +4524,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             const periodLabel = periodType === "year" ? yearValue : monthValue;
             const summaryEl = document.getElementById("scheduleSalarySummary");
             if (summaryEl) {
-                summaryEl.textContent = `工资统计口径：按已完成上课记录（status=COMPLETED）统计；当前统计周期 ${periodLabel}。点击“按实际上课生成工资统计”后导出 CSV。`;
+                summaryEl.textContent = getCurrentPlatformId() === "zhixiaoyi" ? ZHIXIAOYI_SALARY_HINT : `工资统计口径：按已完成上课记录（status=COMPLETED）统计；当前统计周期 ${periodLabel}。点击“按实际上课生成工资统计”后导出 CSV。`;
             }
         } catch (error) {
             console.error("工资摘要刷新失败:", error);
@@ -4537,6 +4545,11 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 
         try {
             const currentPlatformId = getCurrentPlatformId();
+            if (currentPlatformId === "zhixiaoyi") {
+                if (summaryEl) summaryEl.textContent = ZHIXIAOYI_SALARY_HINT;
+                window.showToast?.(ZHIXIAOYI_SALARY_HINT, 4200);
+                return;
+            }
             if (currentPlatformId === "baifendii") {
                 if (summaryEl) {
                     summaryEl.textContent = "工资统计口径：百分缔平台暂不支持工资统计。";
@@ -4598,6 +4611,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
         platformSelect.addEventListener("change", () => {
             const next = normalizePlatformId(platformSelect.value);
             localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, next);
+            refreshScheduleSalarySummary();
             runScheduleQuotaCheck({ silent: true });
         });
     }

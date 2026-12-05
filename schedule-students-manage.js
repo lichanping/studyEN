@@ -1,4 +1,5 @@
 import { filterLegacyStudents, loadHiddenStudents, upsertHiddenStudent, removeHiddenStudent } from './commonFunctions.js';
+import { mergeZhixiaoyiEntries } from './zhixiaoyi-schedule-import.mjs';
 
 const SCHEDULE_CONFIG_URL = "./schedule.html";
 const SCHEDULE_CONFIG_OVERRIDE_KEY = "schedule-config-override-v1";
@@ -239,6 +240,7 @@ function renderHiddenStudents() {
 function renderTable() {
     const keyword = keywordInput.value.trim();
     const platformKeyword = platformFilter?.value || "all";
+    document.getElementById("zhixiaoyiImportLabel").hidden = platformKeyword !== "zhixiaoyi";
     let list = filterLegacyEntries(entriesState);
     if (keyword) {
         list = list.filter((item) => item.student.includes(keyword));
@@ -467,6 +469,22 @@ function bindEvents() {
         handleHiddenStudentSubmit();
     });
     document.getElementById("exportOverrideButton").addEventListener("click", exportOverride);
+    document.getElementById("zhixiaoyiImport").addEventListener("change", async event => {
+        const input = event.target;
+        const file = input.files[0];
+        if (!file) return;
+        try {
+            const entries = mergeZhixiaoyiEntries(entriesState, JSON.parse(await file.text()));
+            saveOverride(entries.map(stripForStorage));
+            entriesState = entries;
+            renderAll();
+            window.alert("芝小忆条目已导入，其他平台未更改");
+        } catch (error) {
+            window.alert(`导入失败：${error.message}`);
+        } finally {
+            input.value = "";
+        }
+    });
     document.getElementById("resetToBuiltinButton").addEventListener("click", async () => {
         if (!window.confirm("确认恢复内置配置？这会清除本地覆盖配置。")) return;
         localStorage.removeItem(SCHEDULE_CONFIG_OVERRIDE_KEY);
