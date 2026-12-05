@@ -1046,7 +1046,7 @@ export async function generateSalaryReport() {
     }
     if (totalHoursTrial > 0) {
         reportContent += `体验课总课时: ${totalHoursTrial} 小时\n`;
-        reportContent += `体验课工资（按平台单价）: ${salaryTrial} 元\n`;
+        reportContent += `体验课工资（按平台单价）: ${salaryTrial} 元${estimateLabel("体验课")}\n`;
     }
     if (extraReviewFeeRecords.length > 0) {
         reportContent += `BFD 额外抗遗忘复习: ${extraReviewFeeRecords.length} 次\n`;
@@ -1087,7 +1087,7 @@ export async function generateSalaryReport() {
     csvRows.push(["课程类型", "总课时", "时薪(元)", "工资(元)"]);
     if (totalHoursVocab > 0) csvRows.push(["词汇课", totalHoursVocab, "按平台单价", salaryVocab]);
     if (totalHoursReading > 0) csvRows.push(["阅读完型语法课" + estimateLabel("阅读完型语法课"), totalHoursReading, readingRate, salaryReading]);
-    if (totalHoursTrial > 0) csvRows.push(["体验课", totalHoursTrial, "按平台单价", salaryTrial]);
+    if (totalHoursTrial > 0) csvRows.push(["体验课" + estimateLabel("体验课"), totalHoursTrial, "按平台单价", salaryTrial]);
     if (extraReviewFeeRecords.length > 0) csvRows.push(["BFD 额外抗遗忘复习", extraReviewFeeRecords.length, "按词数档位", totalExtraReviewFee]);
     csvRows.push([totalLabel, "", "", Number(totalSalaryAll.toFixed(2))]);
 
