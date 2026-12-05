@@ -39,6 +39,8 @@ const classFormalSource = read('classFormal.js');
 const classReadSource = read('classRead.js');
 const commonFunctionsSource = read('commonFunctions.js');
 const prdPath = path.join(__dirname, '..', 'docs', 'PRD-monthly-summary.md');
+const platformWindow = {};
+vm.runInNewContext(read('meeting-config.js'), {window: platformWindow});
 
 assert(monthlySummarySource.includes('export function saveIncompleteHomeworkRecord'), '应先实现按正课日期登记未交作业');
 assert(!monthlySummarySource.includes("import { normalizeStudentName } from './student-name-alias.js'"), '姓名库为全局脚本，不能使用不存在的命名 export');
@@ -127,7 +129,8 @@ async function testHomeworkReportOutputs() {
         getElementById: id => inputs[id] || null,
         createElement: () => ({ click() { outputs.push({ action: 'download', text: homeworkContext.lastBlob.parts.join(''), name: this.download }); } })
     };
-    homeworkContext.window = { APP_MEETING_CONFIG: { getCurrentPlatformId: () => inputs.platformSelect.value } };
+    homeworkContext.window = platformWindow;
+    platformWindow.document = homeworkContext.document;
     homeworkContext.alert = message => outputs.push({ action: 'alert', text: message });
     homeworkContext.copyToClipboard = text => outputs.push({ action: 'copy', text });
     homeworkContext.showLongText = text => outputs.push({ action: 'show', text: text.replace(/<br>/g, '\n') });
@@ -318,9 +321,10 @@ const buildPreviewHtmlCode = extractBlock(monthlySummarySource, 'function buildP
 const storeClassStatisticsCode = extractBlock(commonFunctionsSource, 'export function storeClassStatistics');
 
 const calculateMonthlyClassStats = new Function(
+    'window',
     'localStorage',
     `${parseLocalDateYmdCode}\n${getMonthRangeCode}\n${calculateMonthlyClassStatsCode.replace('export ', '')}\nreturn calculateMonthlyClassStats;`
-)({
+)(platformWindow, {
     store: {
         '徐智浩_classStatistics': JSON.stringify({
             '2026-08-01': {
@@ -619,10 +623,11 @@ const storageMock = {
 };
 
 const storeClassStatistics = new Function(
+    'window',
     'localStorage',
     'getCurrentSchedulePlatformId',
     `${storeClassStatisticsCode.replace('export ', '')}; return storeClassStatistics;`
-)(storageMock, () => 'lixiaolaila');
+)(platformWindow, storageMock, () => 'lixiaolaila');
 
 storeClassStatistics('徐智浩', '2026-08-06', 18, 6, 1, '词汇课', 3);
 const storedStats = JSON.parse(storageMock.store['徐智浩_classStatistics']);

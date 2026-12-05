@@ -18,7 +18,7 @@
     "test:exam-prep": "python3 -m pytest -q tests/test_exam_question_bank_converter.py && node tests/test-exam-prep-core.js && node tests/test-exam-prep-page-regression.js",
     "test:exam-prep-miniprogram": "node tests/test-exam-prep-miniprogram.js && node tests/test-exam-prep-miniprogram-page.js",
     "test:exam-prep-miniprogram:e2e": "node tests/test-exam-prep-miniprogram-e2e.js",
-    "test:meeting-config": "node tests/test-meeting-config.js",
+    "test:meeting-config": "node tests/test-meeting-config.js && node --test tests/test-zhixiaoyi-platform.mjs",
     "test:lxll-smart-cabin-notification": "node tests/test-lxll-smart-cabin-notification.js",
     "test:quota": "node tests/test-quota-check.js",
     "test:class-feedback": "node tests/test-class-feedback-stat-input.js",

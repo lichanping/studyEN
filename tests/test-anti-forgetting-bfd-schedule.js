@@ -129,6 +129,12 @@ const expectedItems = antiForgettingApi.calculateReviewScheduleFromClassStats(
     'baifendii'
 );
 
+assert.deepStrictEqual(antiForgettingApi.calculateReviewScheduleFromClassStats({
+    '2026-12-01': { platform: 'zhixiaoyi', type: '词汇课' },
+    '2026-12-05': { platform: 'baifendii', type: '词汇课' }
+}, '2026-12-06', 'zhixiaoyi').map(item => item.offset), [5]);
+assert.strictEqual(antiForgettingApi.getReviewRule('zhixiaoyi').compareMode, 'expected-only');
+
 assert.deepStrictEqual(
     expectedItems.map((item) => [item.trainingDate, item.offset]),
     [
@@ -140,7 +146,7 @@ assert.deepStrictEqual(
 );
 
 assert(
-    source.includes("if (platformId === 'baifendii')") || source.includes('if (platformId === "baifendii")'),
+    source.includes("if (getReviewRule(platformId).compareMode === 'expected-only')"),
     '核对逻辑应存在 BFD 独立分支'
 );
 
@@ -185,7 +191,7 @@ assert(
 );
 
 assert(
-    source.includes("formatReviewOffsetLabel('baifendii', item.offset)") || source.includes('formatReviewOffsetLabel("baifendii", item.offset)'),
+    source.includes("formatReviewOffsetLabel(getCurrentPlatformId(), item.offset)"),
     'BFD 结果表的复习节点列应展示 +offset 与第 n 次组合文案'
 );
 

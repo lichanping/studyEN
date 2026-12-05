@@ -30,9 +30,9 @@ const setInitialDateTime = () => {
 
 // Attach the function to the "load" event of the window
 window.addEventListener("load", setInitialDateTime);
+window.addEventListener('load', initPlatformSelector);
 window.addEventListener('load', updateUserNameOptions2);
 window.addEventListener("load", updateLabel2);
-window.addEventListener("load", initPlatformSelector);
 
 const teacherData = {
     "liTeacher": {
@@ -208,6 +208,7 @@ export function updateUserNameOptions2() {
         document.getElementById("userName").value = mergedNames[0];
         updateLabel2();  // Update the label with the first user's details
     } else {
+        window.APP_MEETING_CONFIG.showEmptyStudentOption(userNameSelect);
         updateLabel2();  // No users, just update labels
     }
 }
@@ -224,7 +225,7 @@ export function updateLabel2() {
     // Clear existing labels
     scheduleLabels.innerHTML = "";
 
-    const userDataForSelectedUser = teacherData[teacherName].users[userName];
+    const userDataForSelectedUser = getCurrentPlatformId() !== "zhixiaoyi" && teacherData[teacherName].users[userName];
     const currentDate = new Date();
 
     if (userDataForSelectedUser) {
@@ -263,7 +264,7 @@ export function updateLabel2() {
     document.getElementById("reviewTime").value = formattedCurrentDate;
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
-    const lastReviewDate = localStorage.getItem(`${userName}_末次复习`);
+    const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
     const reviewDateLabel = document.getElementById('reviewDateLabel');
     reviewDateLabel.style.color = '';
     reviewDateLabel.className = '';
@@ -374,14 +375,15 @@ export async function handleReadClassFeedbackClick() {
         // 将复习日期格式化为 YYYY-MM-DD 格式
         const formattedReviewDate = formatLocalDateYmd(reviewDate);
         // 获取 localStorage 中现有的末次复习日期
-        const existingReviewDate = localStorage.getItem(`${userName}_末次复习`);
+        const reviewKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`);
+        const existingReviewDate = localStorage.getItem(reviewKey);
 
         // 仅当 formattedReviewDate 大于现有日期时，才更新 localStorage
         if (!existingReviewDate || formattedReviewDate > existingReviewDate) {
-            localStorage.setItem(`${userName}_末次复习`, formattedReviewDate);
+            localStorage.setItem(reviewKey, formattedReviewDate);
         }
         // 显示复习日期
-        document.getElementById('reviewDateLabel').textContent = `末次复习: ${localStorage.getItem(`${userName}_末次复习`)}`;
+        document.getElementById('reviewDateLabel').textContent = `末次复习: ${localStorage.getItem(reviewKey)}`;
         // ✅ Store the new learned words
         const newLearnedWordsText = document.getElementById("newLearnedWords").value.trim();
         storeNewLearnedWords(userName, newLearnedWordsText);

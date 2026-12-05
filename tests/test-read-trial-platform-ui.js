@@ -137,10 +137,7 @@ assert(
     'commonFunctions.selfReviewClick 应改为接入动态截止时间 helper，不能继续写死今晚22:20前'
 );
 
-assert(
-    commonFunctions.includes("text.replace(/<br><br>/g, '\\n\\n').replace(/<br>/g, '\\n')"),
-    'copyToClipboard 应保留 <br><br> 对应的空白行，避免截止时间前的空行丢失'
-);
+require('./test-copy-to-clipboard.js');
 
 assert(
     trialJs.includes('【体验课】3次抗遗忘复习') && trialJs.includes('生词本') && trialJs.includes('会拼会写'),
