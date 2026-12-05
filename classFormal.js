@@ -291,6 +291,7 @@ export function updateUserNameOptions() {
         document.getElementById("userName").value = userNames[0];
         updateLabel();  // Update the label with the first user's details
     } else {
+        window.APP_MEETING_CONFIG.showEmptyStudentOption(userNameSelect);
         updateLabel();  // No users, just update labels
     }
 }
@@ -307,7 +308,7 @@ export function updateLabel() {
     // Clear existing labels
     scheduleLabels.innerHTML = "";
 
-    const userDataForSelectedUser = teacherData[teacherName].users[userName];
+    const userDataForSelectedUser = getCurrentPlatformId() !== "zhixiaoyi" && teacherData[teacherName].users[userName];
     const currentDate = new Date();
 
     if (userDataForSelectedUser) {
@@ -347,7 +348,7 @@ export function updateLabel() {
     document.getElementById("reviewTime").value = formattedCurrentDate;
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
-    const lastReviewDate = localStorage.getItem(`${userName}_末次复习`);
+    const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
     const reviewDateLabel = document.getElementById('reviewDateLabel');
     reviewDateLabel.style.color = '';
     reviewDateLabel.className = '';
@@ -364,7 +365,7 @@ export function updateLabel() {
     }
     showTodayReviewDates(userName)
     // 获取 localStorage 中 ${userName}_总课时的值，放入id="totalHours"的标签中，支持 float
-    let totalHours = localStorage.getItem(`${userName}_总课时`) || '0';
+    let totalHours = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_总课时`)) || '0';
     totalHours = parseFloat(totalHours).toFixed(1);
     let totalHoursLabel = document.getElementById('totalHours');
     totalHoursLabel.value = totalHours;
@@ -378,7 +379,7 @@ renderMonthProgressBadge();
 
 function showTodayReviewDates(userName) {
     try {
-        const statsKey = `${userName}_classStatistics`;
+        const statsKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_classStatistics`);
         const classStats = JSON.parse(localStorage.getItem(statsKey)) || {};
 
         const today = new Date();
@@ -591,14 +592,15 @@ export async function handleClassFeedbackClick() {
         // 将复习日期格式化为 YYYY-MM-DD 格式
         const formattedReviewDate = formatLocalDateYmd(reviewDate);
         // 获取 localStorage 中现有的末次复习日期
-        const existingReviewDate = localStorage.getItem(`${userName}_末次复习`);
+        const reviewKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`);
+        const existingReviewDate = localStorage.getItem(reviewKey);
 
         // 仅当 formattedReviewDate 大于现有日期时，才更新 localStorage
         if (!existingReviewDate || formattedReviewDate > existingReviewDate) {
-            localStorage.setItem(`${userName}_末次复习`, formattedReviewDate);
+            localStorage.setItem(reviewKey, formattedReviewDate);
         }
         // 显示复习日期
-        document.getElementById('reviewDateLabel').textContent = `末次复习: ${localStorage.getItem(`${userName}_末次复习`)}`;
+        document.getElementById('reviewDateLabel').textContent = `末次复习: ${localStorage.getItem(reviewKey)}`;
     } else {
         alert("请选择有效的课程日期。");
         return;
@@ -616,7 +618,7 @@ const STORE_NAME_LEARNED = 'newLearnedWords';
 
 async function initDB() {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        const request = indexedDB.open(window.APP_MEETING_CONFIG.studentDataKey(DB_NAME), DB_VERSION);
 
         request.onupgradeneeded = (event) => {
             const db = event.target.result;
@@ -644,7 +646,9 @@ export async function generateReport() {
     let allClassStats = {};
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key.includes(userName)) {
+        if (getCurrentPlatformId() === "zhixiaoyi"
+            ? key === window.APP_MEETING_CONFIG.studentDataKey(`${userName}_classStatistics`)
+            : key.includes(userName) && !key.endsWith(":zhixiaoyi")) {
             const storedValue = localStorage.getItem(key);
             if (storedValue) {
                 try {
@@ -730,7 +734,7 @@ export async function generateReport() {
     sortedEntries.sort((a, b) => a.date - b.date);
 
     // 获取总课时（从input获取）
-    const totalHoursInput = localStorage.getItem(`${userName}_总课时`) || '0';
+    const totalHoursInput = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_总课时`)) || '0';
     const totalHours = parseFloat(totalHoursInput) || 0;
     // 计算剩余课时
     const remainingHours = (totalHours - totalUsedHours).toFixed(1);
@@ -833,6 +837,11 @@ function getVocabSalaryHourlyRate(platformId) {
 }
 
 function getSalaryHourlyRate(type, platformId) {
+    if (platformId === "zhixiaoyi") {
+        const rate = window.APP_MEETING_CONFIG.getSalaryRate(platformId, type);
+        if (!rate) throw new Error(`芝小忆未配置课型单价：${type}`);
+        return rate.hourlyRate;
+    }
     if (type === "词汇课") return getVocabSalaryHourlyRate(platformId);
     if (type === "阅读完型语法课") return 55;
     if (type === "体验课") return getTrialSalaryHourlyRate(platformId);
@@ -871,10 +880,11 @@ export async function generateSalaryReport() {
         : { ok: true, records: [], warnings: [] };
     const extraReviewFeeRecords = extraReviewSelection.ok ? extraReviewSelection.records : [];
     const storedStudentNames = [];
+    const statsSuffix = window.APP_MEETING_CONFIG.studentDataKey('_classStatistics', currentPlatformId);
     for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index) || '';
-        if (key.endsWith('_classStatistics')) {
-            storedStudentNames.push(key.replace(/_classStatistics$/, '').trim());
+        if (key.endsWith(statsSuffix)) {
+            storedStudentNames.push(key.slice(0, -statsSuffix.length).trim());
         }
     }
     const normalizeSalaryStudentName = (value) => {
@@ -912,7 +922,7 @@ export async function generateSalaryReport() {
     allStudents.forEach(userName => {
         const canonicalStudentName = normalizeSalaryStudentName(userName);
 
-        const statsKey = `${userName}_classStatistics`;
+        const statsKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_classStatistics`, currentPlatformId);
         const classStats = JSON.parse(localStorage.getItem(statsKey)) || {};
 
         Object.entries(classStats).forEach(([key, stats]) => {
@@ -960,7 +970,7 @@ export async function generateSalaryReport() {
     // 输出排序后的记录并统计每个学生的数据
     allRecords.forEach(record => {
         const lessonFee = record.duration * record.hourlyRate;
-        reportContent += `${formatSalaryStudentName(record.userName).padEnd(6)} | ${record.date} | ${record.type.padEnd(12)} | ${record.duration.toString().padEnd(4)} | ${lessonFee}元\n`;
+        reportContent += `${formatSalaryStudentName(record.userName).padEnd(6)} | ${record.date} | ${record.type.padEnd(12)} | ${record.duration.toString().padEnd(4)} | ${lessonFee}元${estimateLabel(record.type)}\n`;
 
         // 累加总课时和学生工资
         switch (record.type) {
@@ -1014,7 +1024,12 @@ export async function generateSalaryReport() {
     const salaryVocab = allRecords
         .filter((record) => record.type === "词汇课")
         .reduce((sum, record) => sum + record.duration * record.hourlyRate, 0);
-    const salaryReading = totalHoursReading * 55; // 阅读课工资
+    const readingRate = getSalaryHourlyRate("阅读完型语法课", currentPlatformId);
+    const salaryReading = totalHoursReading * readingRate;
+    function estimateLabel(type) {
+        return window.APP_MEETING_CONFIG.getSalaryRate(currentPlatformId, type)?.estimated ? "（暂估）" : "";
+    }
+    const totalLabel = allRecords.some(record => estimateLabel(record.type)) ? "工资总计（暂估）" : "工资总计";
     const salaryTrial = allRecords
         .filter((record) => record.type === "体验课")
         .reduce((sum, record) => sum + record.duration * record.hourlyRate, 0);
@@ -1027,23 +1042,23 @@ export async function generateSalaryReport() {
     }
     if (totalHoursReading > 0) {
         reportContent += `阅读课总课时: ${totalHoursReading} 小时\n`;
-        reportContent += `阅读课工资（55元/时）: ${salaryReading} 元\n`;
+        reportContent += `阅读课工资（${readingRate}元/时）: ${salaryReading} 元${estimateLabel("阅读完型语法课")}\n`;
     }
     if (totalHoursTrial > 0) {
         reportContent += `体验课总课时: ${totalHoursTrial} 小时\n`;
-        reportContent += `体验课工资（按平台单价）: ${salaryTrial} 元\n`;
+        reportContent += `体验课工资（按平台单价）: ${salaryTrial} 元${estimateLabel("体验课")}\n`;
     }
     if (extraReviewFeeRecords.length > 0) {
         reportContent += `BFD 额外抗遗忘复习: ${extraReviewFeeRecords.length} 次\n`;
         reportContent += `BFD 额外抗遗忘复习费用: ${totalExtraReviewFee} 元\n`;
     }
-    reportContent += `\n工资总计: ${totalSalaryAll} 元\n`;
+    reportContent += `\n${totalLabel}: ${totalSalaryAll} 元\n`;
 
     const csvRows = [];
     csvRows.push(["学生姓名", "日期", "课程类型", "课时", "单价", "课时费(元)"]);
     allRecords.forEach((record) => {
         const lessonFee = record.duration * record.hourlyRate;
-        csvRows.push([formatSalaryStudentName(record.userName), record.date, record.type, record.duration, record.hourlyRate, lessonFee]);
+        csvRows.push([formatSalaryStudentName(record.userName), record.date, record.type + estimateLabel(record.type), record.duration, record.hourlyRate, lessonFee]);
     });
 
     if (extraReviewFeeRecords.length > 0) {
@@ -1071,10 +1086,10 @@ export async function generateSalaryReport() {
     csvRows.push([]);
     csvRows.push(["课程类型", "总课时", "时薪(元)", "工资(元)"]);
     if (totalHoursVocab > 0) csvRows.push(["词汇课", totalHoursVocab, "按平台单价", salaryVocab]);
-    if (totalHoursReading > 0) csvRows.push(["阅读完型语法课", totalHoursReading, 55, salaryReading]);
-    if (totalHoursTrial > 0) csvRows.push(["体验课", totalHoursTrial, "按平台单价", salaryTrial]);
+    if (totalHoursReading > 0) csvRows.push(["阅读完型语法课" + estimateLabel("阅读完型语法课"), totalHoursReading, readingRate, salaryReading]);
+    if (totalHoursTrial > 0) csvRows.push(["体验课" + estimateLabel("体验课"), totalHoursTrial, "按平台单价", salaryTrial]);
     if (extraReviewFeeRecords.length > 0) csvRows.push(["BFD 额外抗遗忘复习", extraReviewFeeRecords.length, "按词数档位", totalExtraReviewFee]);
-    csvRows.push(["工资总计", "", "", Number(totalSalaryAll.toFixed(2))]);
+    csvRows.push([totalLabel, "", "", Number(totalSalaryAll.toFixed(2))]);
 
     const csvContent = "\uFEFF" + csvRows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
     const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8'});
@@ -1082,6 +1097,11 @@ export async function generateSalaryReport() {
     link.href = URL.createObjectURL(blob);
     link.download = `${teacherDisplayName}_${filePeriodLabel}_课时工资.csv`;
     link.click();
+    if (currentPlatformId === "zhixiaoyi") {
+        const detail = document.createElement("pre");
+        detail.textContent = reportContent;
+        showAlert(detail.outerHTML);
+    }
 }
 
 // 定义 generateWordReport 函数
@@ -1568,14 +1588,15 @@ export function resetTotalButton() {
     const userName = document.getElementById("userName").value;
     //获取totalHours控件的值
     const totalHoursElement = parseFloat(document.getElementById("totalHours").value) || 0;
-    let totalHours = localStorage.getItem(`${userName}_总课时`) || '0';
+    const hoursKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_总课时`);
+    let totalHours = localStorage.getItem(hoursKey) || '0';
     if (parseFloat(totalHours) > 0) {
         if (!confirm(`当前总课时为 ${totalHours} 小时，确定要重置为 ${totalHoursElement} 小时吗？`)) {
             alert("操作已取消，未修改总课时。");
             return;
         }
     }
-    localStorage.setItem(`${userName}_总课时`, totalHoursElement.toString());
+    localStorage.setItem(hoursKey, totalHoursElement.toString());
     alert(`总课时已重置为 ${totalHoursElement} 小时`);
 }
 

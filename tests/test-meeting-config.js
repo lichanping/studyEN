@@ -103,6 +103,12 @@ function testUsesCentralMeetingConfig() {
 function testAntiForgettingMeetingConfigBehavior() {
     const configContent = read("meeting-config.js");
     const config = loadMeetingConfig(configContent, { storedPlatformId: "baifendii" });
+    assert.deepStrictEqual(Array.from(config.getAllPlatforms(), p => p.displayName),
+        ["李校来啦", "百分缔", "麦穗英语", "芝小忆"]);
+    const zxy = loadMeetingConfig(configContent, { storedPlatformId: "zhixiaoyi" });
+    assert.strictEqual(zxy.getCurrentPlatformId(), "zhixiaoyi");
+    assert.strictEqual(zxy.getCurrentTencentMeetingTag(), "芝小忆会议号未配置");
+    assert.strictEqual(zxy.getCurrentAntiForgettingTencentMeetingTag(), "芝小忆会议号未配置");
 
     assert.strictEqual(
         config.getAntiForgettingMeetingIdByPlatform("baifendii"),

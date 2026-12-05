@@ -587,12 +587,14 @@
 
         for (let i = 0; i < localStorage.length; i += 1) {
             const key = localStorage.key(i) || '';
-            if (key.endsWith('_classStatistics')) {
-                const name = key.replace(/_classStatistics$/, '').trim();
-                addStudent(name, DEFAULT_PLATFORM_ID);
+            const suffix = window.APP_MEETING_CONFIG.studentDataKey('_classStatistics', platformId);
+            if (key.endsWith(suffix)) {
+                const name = key.slice(0, -suffix.length).trim();
+                addStudent(name, platformId === 'zhixiaoyi' ? platformId : DEFAULT_PLATFORM_ID);
             }
         }
 
+        if (getCurrentPlatformId() !== platformId) return;
         const sorted = commonFunctions.filterLegacyStudents(Array.from(students.keys())).sort((a, b) => a.localeCompare(b, 'zh-CN'));
         userNameSelect.innerHTML = '';
         sorted.forEach((name) => {
@@ -602,7 +604,9 @@
             userNameSelect.appendChild(opt);
         });
 
-        if (sorted.length === 0) {
+        if (sorted.length === 0 && platformId === 'zhixiaoyi') {
+            window.APP_MEETING_CONFIG.showEmptyStudentOption(userNameSelect);
+        } else if (sorted.length === 0) {
             const opt = document.createElement('option');
             opt.value = '同学';
             opt.textContent = '同学';
@@ -627,6 +631,11 @@
         const isBfd = normalizePlatformId(platformId) === 'baifendii';
         container.hidden = !isBfd;
         if (!isBfd) checkbox.checked = false;
+        const hint = document.getElementById('noReviewTodayNames');
+        hint.dataset.defaultText ||= hint.textContent;
+        hint.textContent = platformId === 'zhixiaoyi'
+            ? '芝小忆按本地正课记录核对复习；额外复习费率尚未确认，暂不计费。'
+            : hint.dataset.defaultText;
     }
 
     if (antiForgettingPlatformSelect) {
@@ -763,6 +772,7 @@
     const REVIEW_OFFSETS = [1, 2, 3, 6, 9, 12, 15, 17, 19, 21];
 
     function getReviewRule(platformId) {
+        if (platformId === 'zhixiaoyi') return REVIEW_RULES.baifendii;
         const fallbackPlatformId = 'lixiaolaila';
         const normalizedPlatformId = String(platformId || '').trim().toLowerCase();
         const resolvedPlatformId = REVIEW_RULES[normalizedPlatformId] ? normalizedPlatformId : fallbackPlatformId;
@@ -915,7 +925,7 @@
 
         candidateNames.forEach((name) => {
             try {
-                const raw = localStorage.getItem(`${name}_classStatistics`);
+                const raw = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${name}_classStatistics`));
                 const parsed = raw ? JSON.parse(raw) : {};
                 if (parsed && typeof parsed === 'object') {
                     Object.assign(mergedStats, parsed);
@@ -959,9 +969,9 @@
             .sort((left, right) => left.trainingDate.localeCompare(right.trainingDate, 'zh-CN') || left.offset - right.offset);
     }
 
-    function getBfdExpectedReviewItems(studentName, checkDate) {
+    function getLocalExpectedReviewItems(studentName, checkDate) {
         const classStatistics = loadClassStatisticsMapByStudentName(studentName);
-        return calculateReviewScheduleFromClassStats(classStatistics, checkDate, 'baifendii');
+        return calculateReviewScheduleFromClassStats(classStatistics, checkDate, getCurrentPlatformId());
     }
 
     function syncReviewWordInputsForCurrentSelection() {
@@ -976,7 +986,7 @@
             return [];
         }
 
-        const expectedItems = getBfdExpectedReviewItems(studentName, getSelectedReviewDate());
+        const expectedItems = getLocalExpectedReviewItems(studentName, getSelectedReviewDate());
         ensureReviewWordInputCount(expectedItems.length);
         return expectedItems;
     }
@@ -990,7 +1000,7 @@
         const shouldRefreshRenderedResult = hasVisibleResult || lastCheckResult?.mode === 'expected-only';
         const platformId = getCurrentPlatformId();
 
-        if (platformId !== 'baifendii') {
+        if (getReviewRule(platformId).compareMode !== 'expected-only') {
             if (lastCheckResult?.mode === 'expected-only') {
                 lastCheckResult = null;
                 if (summaryEl) summaryEl.innerHTML = '';
@@ -1528,13 +1538,13 @@
             <tr>
                 <td style="padding:6px;border:1px solid var(--panel-border);">${item.reviewDate}</td>
                 <td style="padding:6px;border:1px solid var(--panel-border);">${item.trainingDate}</td>
-                <td style="padding:6px;border:1px solid var(--panel-border);">${formatReviewOffsetLabel('baifendii', item.offset)}</td>
+                <td style="padding:6px;border:1px solid var(--panel-border);">${formatReviewOffsetLabel(getCurrentPlatformId(), item.offset)}</td>
                 <td style="padding:6px;border:1px solid var(--panel-border);">${item.courseType || '词汇课'}</td>
             </tr>
         `).join('');
 
         diffEl.innerHTML = `
-            <h4 style="color:#1d4ed8;margin:8px 0;">📚 BFD 今日应复习来源</h4>
+            <h4 style="color:#1d4ed8;margin:8px 0;">📚 ${getCurrentPlatformId() === 'baifendii' ? 'BFD' : getPlatformDisplayName(getCurrentPlatformId())} 今日应复习来源</h4>
             <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px;">
                 <thead>
                     <tr style="background:var(--table-head-bg);">
@@ -1568,12 +1578,12 @@
 
             const checkDate = getSelectedReviewDate();
 
-            if (platformId === 'baifendii') {
+            if (getReviewRule(platformId).compareMode === 'expected-only') {
                 setReviewScheduleExpanded(true);
                 document.getElementById('reviewScheduleSummary').innerHTML = '<div>正在根据本地正课记录推算应复习来源...</div>';
                 document.getElementById('reviewScheduleDiff').innerHTML = '';
 
-                const expectedItems = getBfdExpectedReviewItems(studentName, checkDate);
+                const expectedItems = getLocalExpectedReviewItems(studentName, checkDate);
                 ensureReviewWordInputCount(expectedItems.length);
                 renderScheduleCheckResultForBfd(expectedItems, studentName, checkDate);
                 return;
@@ -1641,6 +1651,13 @@
     });
 
     document.getElementById('noReviewTodayButton').addEventListener('click', async () => {
+        if (getCurrentPlatformId() === 'zhixiaoyi') {
+            const checkDate = getSelectedReviewDate();
+            const students = getCanonicalStudentEntries(getDisplayedStudentNames());
+            renderNoReviewTodayNames(checkDate, students, students.filter(entry =>
+                getLocalExpectedReviewItems(entry.displayName, checkDate).length === 0));
+            return;
+        }
         const token = localStorage.getItem('x-token-c');
         const userId = localStorage.getItem('x-user-id') || '144620';
         if (!token) {
@@ -1694,7 +1711,7 @@
         if (lastCheckResult.mode === 'expected-only') {
             const expected = Array.isArray(lastCheckResult.expected) ? lastCheckResult.expected : [];
             if (expected.length === 0) {
-                alert('当前无可导出的 BFD 应复习任务');
+                alert(`当前无可导出的 ${getPlatformDisplayName(getCurrentPlatformId())} 应复习任务`);
                 return;
             }
 

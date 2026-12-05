@@ -19,6 +19,17 @@
             displayName: "麦穗英语",
             meetingId: "569-8084-0547",
             antiForgettingMeetingId: "569-8084-0547"
+        }),
+        zhixiaoyi: Object.freeze({
+            id: "zhixiaoyi",
+            displayName: "芝小忆",
+            meetingId: "",
+            antiForgettingMeetingId: "",
+            salaryRates: Object.freeze({
+                "词汇课": Object.freeze({ hourlyRate: 50, estimated: false }),
+                "阅读完型语法课": Object.freeze({ hourlyRate: 55, estimated: true }),
+                "体验课": Object.freeze({ hourlyRate: 40, estimated: true })
+            })
         })
     });
 
@@ -95,7 +106,7 @@
 
     function getMeetingIdByPlatform(platformId) {
         const normalized = normalizePlatformId(platformId);
-        return PLATFORM_MEETING_IDS[normalized] || PLATFORM_MEETING_IDS[DEFAULT_PLATFORM_ID];
+        return PLATFORM_MEETING_IDS[normalized];
     }
 
     function getAntiForgettingMeetingIdByPlatform(platformId) {
@@ -105,11 +116,13 @@
     }
 
     function getTencentMeetingTagByPlatform(platformId) {
-        return `#腾讯会议：${getMeetingIdByPlatform(platformId)}`;
+        const id = getMeetingIdByPlatform(platformId);
+        return id ? `#腾讯会议：${id}` : `${getPlatformDisplayName(platformId)}会议号未配置`;
     }
 
     function getAntiForgettingTencentMeetingTagByPlatform(platformId) {
-        return `#腾讯会议：${getAntiForgettingMeetingIdByPlatform(platformId)}`;
+        const id = getAntiForgettingMeetingIdByPlatform(platformId);
+        return id ? `#腾讯会议：${id}` : `${getPlatformDisplayName(platformId)}会议号未配置`;
     }
 
     function getCurrentTencentMeetingTag() {
@@ -130,6 +143,20 @@
         platforms: Object.freeze(getAllPlatforms()),
         getAllPlatforms,
         getPlatformDisplayName,
+        getSalaryRate(platformId, type) {
+            return PLATFORM_CONFIGS[platformId]?.salaryRates?.[type];
+        },
+        studentDataKey(key, platformId = getCurrentPlatformId()) {
+            return platformId === "zhixiaoyi" ? `${key}:zhixiaoyi` : key;
+        },
+        showEmptyStudentOption(select) {
+            if (select.options.length || getCurrentPlatformId() !== "zhixiaoyi") return;
+            const option = global.document.createElement("option");
+            option.value = "";
+            option.disabled = option.selected = true;
+            option.textContent = "暂无芝小忆学员，请先到排课学生管理添加";
+            select.appendChild(option);
+        },
         populatePlatformSelect,
         platformMeetingIds: Object.freeze({ ...PLATFORM_MEETING_IDS }),
         normalizePlatformId,

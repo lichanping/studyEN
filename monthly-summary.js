@@ -120,13 +120,13 @@ function getPreferredMonthlySummaryMonth() {
 }
 
 function getStatsStorage(userName) {
-    const statsKey = `${userName}${CLASS_STATS_SUFFIX}`;
+    const statsKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}${CLASS_STATS_SUFFIX}`);
     const raw = localStorage.getItem(statsKey);
     return raw ? JSON.parse(raw) : {};
 }
 
 function getLeavesStorage(userName) {
-    const leavesKey = `${userName}${LEAVES_STORAGE_SUFFIX}`;
+    const leavesKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}${LEAVES_STORAGE_SUFFIX}`);
     const raw = localStorage.getItem(leavesKey);
     return raw ? JSON.parse(raw) : [];
 }
@@ -373,7 +373,7 @@ export function resolveLeaveCountOverride(rawValue, autoLeaveCount) {
 }
 
 export function calculateMonthlyClassStats(userName, yearMonth) {
-    const statsKey = `${userName}_classStatistics`;
+    const statsKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}_classStatistics`);
     const rawStats = localStorage.getItem(statsKey);
     const classStats = rawStats ? JSON.parse(rawStats) : {};
     const { startDate, endDate } = getMonthRange(yearMonth);
@@ -486,7 +486,7 @@ export function summarizeFeedbackEntries(feedbackEntries, yearMonth) {
 
 export function calculateMonthlyAntiForgettingStats(userName, yearMonth) {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(FEEDBACK_DB_NAME, 2);
+        const request = indexedDB.open(window.APP_MEETING_CONFIG.studentDataKey(FEEDBACK_DB_NAME), 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
             const db = request.result;
@@ -827,7 +827,7 @@ async function previewMonthlySummaryData() {
 }
 
 function upsertLeaveRecord(userName, date) {
-    const leavesKey = `${userName}${LEAVES_STORAGE_SUFFIX}`;
+    const leavesKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}${LEAVES_STORAGE_SUFFIX}`);
     const leaves = getLeavesStorage(userName).filter((item) => item?.date !== date);
     leaves.push({ date });
     leaves.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -835,7 +835,7 @@ function upsertLeaveRecord(userName, date) {
 }
 
 function deleteLeaveRecord(userName, date) {
-    const leavesKey = `${userName}${LEAVES_STORAGE_SUFFIX}`;
+    const leavesKey = window.APP_MEETING_CONFIG.studentDataKey(`${userName}${LEAVES_STORAGE_SUFFIX}`);
     const leaves = getLeavesStorage(userName).filter((item) => item?.date !== date);
     localStorage.setItem(leavesKey, JSON.stringify(leaves));
 }
