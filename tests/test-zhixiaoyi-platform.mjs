@@ -8,6 +8,17 @@ const window = {document: {getElementById: () => ({value: 'zhixiaoyi'})}};
 vm.runInNewContext(source('meeting-config.js'), {window});
 const config = window.APP_MEETING_CONFIG;
 
+test('正式课页选择芝小忆时，设置登录信息不读取李校凭据', async () => {
+    const fn = source('commonFunctions.js').match(/export (async function configureLxCredentials[\s\S]*?\n})/)[1];
+    const notices = [];
+    const configure = new Function('getCurrentSchedulePlatformId', 'displayToast', 'localStorage',
+        `${fn};return configureLxCredentials`)(() => 'zhixiaoyi', text => notices.push(text), {
+        getItem() { assert.fail('不能读取李校登录资料'); }
+    });
+    assert.equal(await configure(), false);
+    assert.match(notices.join(''), /芝小忆/);
+});
+
 test('芝小忆费率区分确定与暂估，其他平台不使用这组价格', () => {
     const types = ['词汇课', '阅读完型语法课', '体验课'];
     assert.ok(config.platforms.find(p => p.id === 'zhixiaoyi')?.salaryRates);

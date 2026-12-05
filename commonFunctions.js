@@ -388,6 +388,10 @@ export async function loginApp() {
 
 // 手机端快捷入口：手动设置登录凭据并立即尝试登录
 export async function configureLxCredentials() {
+    if (getCurrentSchedulePlatformId() === 'zhixiaoyi') {
+        displayToast('芝小忆登录暂不支持');
+        return false;
+    }
     const currentPhone = localStorage.getItem('lx_phone') || '';
     const inputPhone = prompt('请输入手机号（将保存到本机）:', currentPhone);
     const normalizedPhone = String(inputPhone || '').trim();
