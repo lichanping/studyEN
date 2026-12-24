@@ -2350,7 +2350,7 @@ function resolveEntryByOverride(entry, dateValue, lessonOverrideState) {
     return {
         ...entry,
         course: overrideCourse || String(entry.course || "").trim(),
-        durationMinutes: (overrideDuration === 30 || overrideDuration === 60)
+        durationMinutes: (overrideDuration === 30 || overrideDuration === 60 || overrideDuration === 120)
             ? overrideDuration
             : (Number(entry.durationMinutes) || 60)
     };
@@ -2641,12 +2641,18 @@ async function loadScheduleEntries() {
     return cachedScheduleEntries;
 }
 
-// 同日多节同课型排课（如两节 60 分钟）合计等于提交时长时，视为整体匹配
-function matchEntriesBySubmittedDuration(courseEntries, submittedDurationMinutes) {
-    const exact = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
-    if (exact.length > 0 || courseEntries.length < 2) return exact;
-    const total = courseEntries.reduce((sum, entry) => sum + (Number(entry.durationMinutes) || 0), 0);
-    return total === submittedDurationMinutes ? courseEntries : [];
+// 百分缔反馈时长须与当天排课一致；不一致时返回拦截提示，其他平台沿用原有确认流程
+function buildDurationMismatchError(platformId, courseEntries, submittedDurationMinutes) {
+    if (normalizeSchedulePlatformId(platformId) !== "baifendii") return "";
+    const scheduled = toUniqueList(courseEntries.map((entry) => Number(entry.durationMinutes)));
+    if (scheduled.length === 0 || scheduled.includes(submittedDurationMinutes)) return "";
+    const toHours = (minutes) => `${minutes / 60}小时`;
+    return [
+        "❌ 时长与排课不一致，无法提交",
+        `提交 ${toHours(submittedDurationMinutes)}，排课 ${scheduled.map(toHours).join("、")}`,
+        "",
+        "请先在排课页把当天时长改成一致，或修改本页时长后再提交。"
+    ].join("\n");
 }
 
 /**
@@ -2688,7 +2694,7 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
         const studentEntriesAll = platformDayEntriesAll.filter((entry) => entry.student === userName);
         const courseEntriesAll = studentEntriesAll.filter((entry) => entry.course === submittedCourse);
         const submittedDurationMinutes = resolveSubmittedDurationMinutes(classDurationValue, courseEntriesAll, 60);
-        const matchedEntriesAll = matchEntriesBySubmittedDuration(courseEntriesAll, submittedDurationMinutes);
+        const matchedEntriesAll = courseEntriesAll.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
 
         // 检查是否标记了请假
         if (matchedEntriesAll.some(entry => wasCancelledEntry(entry, dateValue, cancellationState))) {
@@ -2710,7 +2716,13 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
 
         const studentEntries = dayEntries.filter((entry) => entry.student === userName);
         const courseEntries = studentEntries.filter((entry) => entry.course === submittedCourse);
-        const matchedEntries = matchEntriesBySubmittedDuration(courseEntries, submittedDurationMinutes);
+        const matchedEntries = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
+
+        const durationError = buildDurationMismatchError(currentPlatformId, courseEntries, submittedDurationMinutes);
+        if (durationError) {
+            alert(durationError);
+            return false;
+        }
 
         if (matchedEntries.length > 0) {
             // 校验通过，清理该学员残留的自动补录条目（先异常提交后改回正确课程的场景）
