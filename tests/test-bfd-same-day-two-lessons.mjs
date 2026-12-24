@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const source = (filename) => fs.readFileSync(new URL(`../${filename}`, import.meta.url), 'utf8');
 const extract = (filename, name) => {
-    const match = source(filename).match(new RegExp(`^([ \\t]*)(?:export )?(function ${name}\\([\\s\\S]*?\\n\\1})`, 'm'));
+    const match = source(filename).match(new RegExp(`^([ \\t]*)(?:export )?((?:async )?function ${name}\\([\\s\\S]*?\\n\\1})`, 'm'));
     assert.ok(match, `${filename} 应定义 ${name}`);
     return match[2];
 };
@@ -129,4 +129,62 @@ test('学生管理页切换平台：离开百分缔时 2 小时重置为 1 小�
     durationSelect.value = '30';
     sync();
     assert.equal(durationSelect.value, '30');
+});
+
+test('按日期读取百分缔排课时长：含每周、临时课与按日覆盖，排除请假和其他平台', async () => {
+    const weekly = [
+        {student: '复习', platform: 'baifendii', course: '单词', durationMinutes: 120, days: ['周四']},
+        {student: '复习', platform: 'lixiaolaila', course: '单词', durationMinutes: 30, days: ['周四']},
+        {student: '复习', platform: 'baifendii', course: '阅读', durationMinutes: 60, days: ['周四']},
+        {student: '复习', platform: 'baifendii', course: '单词', durationMinutes: 60, days: ['周五']}
+    ];
+    let extras = [];
+    let cancelled = () => false;
+    const resolve = new Function('loadScheduleEntries', 'getDayFromDateValue', 'loadExtraEntriesForDate', 'parseStorageObject',
+        'resolveEntryByOverride', 'entryBelongsToCurrentPlatform', 'isCancelledEntry', 'getCurrentSchedulePlatformId',
+        'normalizeSubmittedCourseType', 'toUniqueList', 'CANCELLATION_STORAGE_KEY', 'LESSON_OVERRIDE_STORAGE_KEY',
+        `${extract('commonFunctions.js', 'resolveScheduledDurationMinutes')};return resolveScheduledDurationMinutes`)(
+        async () => weekly, () => '周四', () => extras, () => ({}), entry => entry,
+        (entry, platform) => entry.platform === platform, entry => cancelled(entry), () => 'baifendii',
+        () => '单词', list => [...new Set(list)], 'c', 'o');
+    assert.equal(await resolve('复习', '2026-12-24', '词汇课'), 120);
+    assert.equal(await resolve('无排课', '2026-12-24', '词汇课'), null);
+    extras = [{student: '复习', platform: 'baifendii', course: '单词', durationMinutes: 60}];
+    assert.equal(await resolve('复习', '2026-12-24', '词汇课'), null, '当天时长不唯一时不自动带出');
+    cancelled = entry => entry.durationMinutes === 120;
+    assert.equal(await resolve('复习', '2026-12-24', '词汇课'), 60, '请假的课不参与');
+});
+
+test('正式课选百分缔学员或改日期时，按当天排课自动带出时长', async () => {
+    const option = {value: '2', hidden: false, disabled: false};
+    const elements = {
+        userName: {value: '复习'},
+        classDateTime: {value: '2026-12-24T19:00'},
+        classDuration: {value: '1', querySelector: (selector) => (/value="(2|1|0\.5)"/.test(selector) ? option : null)}
+    };
+    let platform = 'baifendii';
+    let minutes = 120;
+    const calls = [];
+    const apply = new Function('document', 'getCurrentPlatformId', 'resolveScheduledDurationMinutes', 'formatLocalDateYmd', 'syncClassDurationOptions',
+        `${extract('classFormal.js', 'applyScheduledDuration')};return applyScheduledDuration`)(
+        {getElementById: id => elements[id]}, () => platform,
+        async (...args) => { calls.push(args); return minutes; }, value => value.slice(0, 10), () => {});
+    await apply('复习');
+    assert.equal(elements.classDuration.value, '2');
+    assert.deepEqual(calls[0], ['复习', '2026-12-24', '词汇课']);
+    minutes = null;
+    await apply('复习');
+    assert.equal(elements.classDuration.value, '2', '无唯一排课时长时保持原值');
+    platform = 'lixiaolaila';
+    minutes = 30;
+    await apply('复习');
+    assert.equal(elements.classDuration.value, '2', '其他平台不自动改时长');
+    platform = 'baifendii';
+    elements.userName.value = '别人';
+    await apply('复习');
+    assert.equal(elements.classDuration.value, '2', '已切换学员时丢弃旧结果');
+
+    const formal = source('classFormal.js');
+    assert.match(formal, /if \(!userDataForSelectedUser\) applyScheduledDuration\(userName\);/);
+    assert.match(formal, /getElementById\("classDateTime"\)\?\.addEventListener\("change", \(\) => applyScheduledDuration\(/);
 });

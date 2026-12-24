@@ -15,7 +15,8 @@ import {
     getStatsDateRangeSelection,
     formatLocalDateYmd,
     parseLocalDateYmd,
-    resolveStudentDurationMinutes
+    resolveStudentDurationMinutes,
+    resolveScheduledDurationMinutes
 } from './commonFunctions.js'
 import {
     initFeedbackStatInputs,
@@ -175,6 +176,19 @@ function syncClassDurationOptions() {
     option.hidden = !enabled;
     option.disabled = !enabled;
     if (!enabled && select.value === '2') select.value = '1';
+}
+
+// 百分缔学员按「新课时间」当天的排课自动带出时长，保证与排课一致
+async function applyScheduledDuration(userName) {
+    if (getCurrentPlatformId() !== 'baifendii' || !userName) return;
+    const dateValue = formatLocalDateYmd(document.getElementById('classDateTime').value);
+    const minutes = await resolveScheduledDurationMinutes(userName, dateValue, '词汇课');
+    if (!minutes || document.getElementById('userName').value !== userName) return;
+    const select = document.getElementById('classDuration');
+    const value = String(minutes / 60);
+    if (!select.querySelector(`option[value="${value}"]`)) return;
+    select.value = value;
+    syncClassDurationOptions();
 }
 
 export function handleAiToolNoticeClick() {
@@ -359,6 +373,7 @@ export function updateLabel() {
     const formattedCurrentDate = `${year}-${month}-${day}T${hours}:${minutes}`;
     document.getElementById("classDateTime").value = formattedCurrentDate;
     document.getElementById("reviewTime").value = formattedCurrentDate;
+    if (!userDataForSelectedUser) applyScheduledDuration(userName);
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
     const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
@@ -387,6 +402,7 @@ export function updateLabel() {
 initPlatformSelector();
 setInitialDateTime();
 updateUserNameOptions();
+document.getElementById("classDateTime")?.addEventListener("change", () => applyScheduledDuration(document.getElementById("userName").value));
 initReviewWordFirstBlurAutoSync();
 renderMonthProgressBadge();
 

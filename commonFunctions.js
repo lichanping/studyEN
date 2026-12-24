@@ -2641,6 +2641,30 @@ async function loadScheduleEntries() {
     return cachedScheduleEntries;
 }
 
+// 按日期读取当前平台该学员同课型的有效排课时长（与反馈校验同口径）；时长不唯一或无排课时返回 null
+export async function resolveScheduledDurationMinutes(studentName, dateValue, courseType = "词汇课") {
+    try {
+        const submittedCourse = normalizeSubmittedCourseType(courseType);
+        const weekDay = getDayFromDateValue(dateValue);
+        const currentPlatformId = getCurrentSchedulePlatformId();
+        const cancellationState = parseStorageObject(CANCELLATION_STORAGE_KEY);
+        const lessonOverrideState = parseStorageObject(LESSON_OVERRIDE_STORAGE_KEY);
+        const entries = (await loadScheduleEntries())
+            .filter((entry) => Array.isArray(entry.days) && entry.days.includes(weekDay))
+            .concat(loadExtraEntriesForDate(dateValue))
+            .map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState))
+            .filter((entry) => entryBelongsToCurrentPlatform(entry, currentPlatformId)
+                && !isCancelledEntry(entry, dateValue, cancellationState)
+                && entry.student === studentName
+                && entry.course === submittedCourse);
+        const durations = toUniqueList(entries.map((entry) => Number(entry.durationMinutes)));
+        return durations.length === 1 ? durations[0] : null;
+    } catch (error) {
+        console.warn("读取排课时长失败:", error);
+        return null;
+    }
+}
+
 // 百分缔反馈时长须与当天排课一致；不一致时返回拦截提示，其他平台沿用原有确认流程
 function buildDurationMismatchError(platformId, courseEntries, submittedDurationMinutes) {
     if (normalizeSchedulePlatformId(platformId) !== "baifendii") return "";
