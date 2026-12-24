@@ -2665,9 +2665,8 @@ export async function resolveScheduledDurationMinutes(studentName, dateValue, co
     }
 }
 
-// 百分缔反馈时长须与当天排课一致；不一致时返回拦截提示，其他平台沿用原有确认流程
-function buildDurationMismatchError(platformId, courseEntries, submittedDurationMinutes) {
-    if (normalizeSchedulePlatformId(platformId) !== "baifendii") return "";
+// 反馈时长须与当天排课一致（所有平台）；不一致时返回拦截提示
+function buildDurationMismatchError(courseEntries, submittedDurationMinutes) {
     const scheduled = toUniqueList(courseEntries.map((entry) => Number(entry.durationMinutes)));
     if (scheduled.length === 0 || scheduled.includes(submittedDurationMinutes)) return "";
     const toHours = (minutes) => `${minutes / 60}小时`;
@@ -2742,7 +2741,7 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
         const courseEntries = studentEntries.filter((entry) => entry.course === submittedCourse);
         const matchedEntries = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
 
-        const durationError = buildDurationMismatchError(currentPlatformId, courseEntries, submittedDurationMinutes);
+        const durationError = buildDurationMismatchError(courseEntries, submittedDurationMinutes);
         if (durationError) {
             alert(durationError);
             return false;

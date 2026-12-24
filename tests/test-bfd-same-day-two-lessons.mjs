@@ -71,19 +71,19 @@ test('反馈校验读取排课按日覆盖的 120 分钟', () => {
     assert.equal(resolve(entry, '2026-12-24', {'2026-12-24::id': {durationMinutes: 120}}).durationMinutes, 120);
 });
 
-test('百分缔反馈时长与当天排课不一致时报错拦截，其他平台不变', () => {
-    const build = new Function('normalizeSchedulePlatformId', 'toUniqueList',
+test('所有平台反馈时长与当天排课不一致时报错拦截', () => {
+    const build = new Function('toUniqueList',
         `${extract('commonFunctions.js', 'buildDurationMismatchError')};return buildDurationMismatchError`)(
-        id => id, list => [...new Set(list)]);
-    const msg = build('baifendii', [{durationMinutes: 60}, {durationMinutes: 60}], 120);
+        list => [...new Set(list)]);
+    const msg = build([{durationMinutes: 60}, {durationMinutes: 60}], 120);
     assert.match(msg, /提交 2小时/);
     assert.match(msg, /排课 1小时/);
-    assert.match(build('baifendii', [{durationMinutes: 120}], 60), /提交 1小时.*排课 2小时/s);
-    assert.equal(build('baifendii', [{durationMinutes: 120}], 120), '');
-    assert.equal(build('baifendii', [], 120), '', '未排课沿用原有提示');
-    assert.equal(build('lixiaolaila', [{durationMinutes: 60}], 30), '');
+    assert.match(build([{durationMinutes: 120}], 60), /提交 1小时.*排课 2小时/s);
+    assert.match(build([{durationMinutes: 60}], 30), /提交 0\.5小时.*排课 1小时/s, '李校、麦穗、芝小忆同样拦截');
+    assert.equal(build([{durationMinutes: 120}], 120), '');
+    assert.equal(build([], 120), '', '未排课沿用原有提示');
     const validator = source('commonFunctions.js');
-    assert.ok(validator.includes('buildDurationMismatchError(currentPlatformId, courseEntries, submittedDurationMinutes)'));
+    assert.ok(validator.includes('buildDurationMismatchError(courseEntries, submittedDurationMinutes)'));
     assert.equal(validator.includes('matchEntriesBySubmittedDuration'), false, '时长需完全一致，不再按合计匹配');
 });
 
@@ -157,19 +157,18 @@ test('按日期读取百分缔排课时长：含每周、临时课与按日覆�
     assert.equal(await resolve('复习', '2026-12-24', '词汇课'), 60, '请假的课不参与');
 });
 
-test('正式课选百分缔学员或改日期时，按当天排课自动带出时长', async () => {
+test('正式课所有平台选学员或改日期时，按当天排课自动带出时长', async () => {
     const option = {value: '2', hidden: false, disabled: false};
     const elements = {
         userName: {value: '复习'},
         classDateTime: {value: '2026-12-24T19:00'},
         classDuration: {value: '1', querySelector: (selector) => (/value="(2|1|0\.5)"/.test(selector) ? option : null)}
     };
-    let platform = 'baifendii';
     let minutes = 120;
     const calls = [];
-    const apply = new Function('document', 'getCurrentPlatformId', 'resolveScheduledDurationMinutes', 'formatLocalDateYmd', 'syncClassDurationOptions',
+    const apply = new Function('document', 'resolveScheduledDurationMinutes', 'formatLocalDateYmd', 'syncClassDurationOptions',
         `${extract('classFormal.js', 'applyScheduledDuration')};return applyScheduledDuration`)(
-        {getElementById: id => elements[id]}, () => platform,
+        {getElementById: id => elements[id]},
         async (...args) => { calls.push(args); return minutes; }, value => value.slice(0, 10), () => {});
     await apply('复习');
     assert.equal(elements.classDuration.value, '2');
@@ -177,16 +176,16 @@ test('正式课选百分缔学员或改日期时，按当天排课自动带出�
     minutes = null;
     await apply('复习');
     assert.equal(elements.classDuration.value, '2', '无唯一排课时长时保持原值');
-    platform = 'lixiaolaila';
     minutes = 30;
     await apply('复习');
-    assert.equal(elements.classDuration.value, '2', '其他平台不自动改时长');
-    platform = 'baifendii';
+    assert.equal(elements.classDuration.value, '0.5', '李校、麦穗、芝小忆同样按排课带出');
+    minutes = 60;
     elements.userName.value = '别人';
     await apply('复习');
-    assert.equal(elements.classDuration.value, '2', '已切换学员时丢弃旧结果');
+    assert.equal(elements.classDuration.value, '0.5', '已切换学员时丢弃旧结果');
 
     const formal = source('classFormal.js');
-    assert.match(formal, /if \(!userDataForSelectedUser\) applyScheduledDuration\(userName\);/);
+    assert.match(formal, /reviewTime"\)\.value = formattedCurrentDate;\n    applyScheduledDuration\(userName\);/);
+    assert.equal(formal.includes("getCurrentPlatformId() !== 'baifendii' || !userName"), false);
     assert.match(formal, /getElementById\("classDateTime"\)\?\.addEventListener\("change", \(\) => applyScheduledDuration\(/);
 });
