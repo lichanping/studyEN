@@ -1,7 +1,7 @@
 # 百分缔同日 2 节 1 小时单词课 PRD
 
 - 文档日期：2026-12-24
-- 版本：v1.5（三页时长统一按小时；正式课自动带出排课时长，不一致报错）
+- 版本：v1.6（三页时长与文案统一；正式课自动带出排课时长，不一致报错）
 - 影响页面：`index.html` 正式课、`schedule.html` 排课总览、`schedule-students-manage.html` 排课学生管理
 
 ## 1. 需求
@@ -15,7 +15,7 @@
 
 ## 3. 方案（MVP）
 
-1. 正式课「时长」新增 **2小时（同日2节）**；排课页当天课程行、「临时加课」、学生管理「新增/编辑排课条目」新增 **2小时**，均仅百分缔显示。
+1. 正式课「时长」、排课页当天课程行、「临时加课」、学生管理「新增/编辑排课条目」新增 **2小时**，均仅百分缔显示。
 2. 三页时长统一以「小时」显示（0.5小时 / 1小时 / 2小时），存储仍为分钟，数据格式不变。
 3. 同日 2 节：学生管理排每周 2 小时，或排课页排 1 条 2 小时（或把当天那节改为 2 小时），正式课选 2 小时，只提交 1 次反馈，新词、复习词填两节合计。
 4. 工资 = 2 × 48 = **96 元**。
@@ -27,7 +27,7 @@
 
 | 文件 | 改动 |
 |---|---|
-| `index.html` | `#classDuration` 增加 `<option value="2" hidden disabled>2小时（同日2节）</option>` |
+| `index.html` | `#classDuration` 增加 `<option value="2" hidden disabled>2小时</option>` |
 | `classFormal.js` | `syncClassDurationOptions()`：仅百分缔启用 2 小时；切到其他平台隐藏并把 2 重置为 1。`applyScheduledDuration()`：百分缔非内置学员选中或改日期时，按当天排课带出时长 |
 | `schedule.html` | `buildDurationOptionsHtml()` 统一生成时长选项（百分缔或已有 120 分钟条目才含 2 小时），用于当天课程行与临时加课；按日覆盖允许 120 分钟 |
 | `schedule-students-manage.html/.js` | 时长标签改「时长」，选项与表格按小时显示；`normalizeDurationMinutes()` 仅百分缔保留 120 分钟，其他平台仍归一为 30/60；切换平台、编辑、清空时 `syncDurationOptions()` 同步选项 |

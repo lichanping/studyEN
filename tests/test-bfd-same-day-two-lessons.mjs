@@ -9,8 +9,10 @@ const extract = (filename, name) => {
     return match[2];
 };
 
-test('正式课时长下拉默认隐藏「2小时（同日2节）」', () => {
-    assert.match(source('index.html'), /<option value="2" hidden disabled>2小时（同日2节）<\/option>/);
+test('正式课时长下拉默认隐藏「2小时」，文案与排课页、学生管理一致', () => {
+    const html = source('index.html');
+    assert.match(html, /<option value="2" hidden disabled>2小时<\/option>/);
+    assert.equal(html.includes('同日2节'), false);
 });
 
 test('仅百分缔可选 2 小时，切到其他平台时重置为 1 小时', () => {
