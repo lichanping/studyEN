@@ -167,6 +167,16 @@ function updateAiToolNoticeButton() {
     if (button) button.hidden = getCurrentPlatformId() !== 'baifendii';
 }
 
+function syncClassDurationOptions() {
+    const select = document.getElementById('classDuration');
+    const option = select?.querySelector('option[value="2"]');
+    if (!option) return;
+    const enabled = getCurrentPlatformId() === 'baifendii';
+    option.hidden = !enabled;
+    option.disabled = !enabled;
+    if (!enabled && select.value === '2') select.value = '1';
+}
+
 export function handleAiToolNoticeClick() {
     if (getCurrentPlatformId() !== 'baifendii') return;
     const studentName = document.getElementById('userName').value.trim();
@@ -199,10 +209,12 @@ function initPlatformSelector() {
     select.value = storedPlatformId;
     localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, normalizePlatformId(select.value));
     updateAiToolNoticeButton();
+    syncClassDurationOptions();
     select.addEventListener("change", () => {
         const next = normalizePlatformId(select.value);
         localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, next);
         updateAiToolNoticeButton();
+        syncClassDurationOptions();
         updateUserNameOptions();
     });
 }
@@ -332,6 +344,7 @@ export function updateLabel() {
         }
         const durationSelect = document.getElementById("classDuration");
         durationSelect.value = duration
+        syncClassDurationOptions();
     } else {
         courseLabel.textContent = '';
         courseWordCountLabel.textContent = '';
