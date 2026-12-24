@@ -1424,10 +1424,11 @@ sourceId: 上课记录唯一标识（用于去重）</span>
         return h.toFixed(1).replace(".0", "") + "小时";
     }
 
-    // 百分缔支持同日 2 节合并为 2 小时；已有 120 分钟条目始终保留该选项，避免显示空白
-    function buildDurationOptionsHtml(platformId, currentMinutes) {
+    // 仅百分缔单词课支持同日 2 节合并为 2 小时；已有 120 分钟条目始终保留该选项，避免显示空白
+    function buildDurationOptionsHtml(platformId, course, currentMinutes) {
         const options = [[30, "0.5小时"], [60, "1小时"]];
-        if (normalizePlatformId(platformId) === "baifendii" || Number(currentMinutes) === 120) {
+        const allowTwoHours = normalizePlatformId(platformId) === "baifendii" && String(course || "").trim() === "单词";
+        if (allowTwoHours || Number(currentMinutes) === 120) {
             options.push([120, "2小时"]);
         }
         return options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
@@ -2429,12 +2430,14 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             window.APP_MEETING_CONFIG.populatePlatformSelect(platformSelect, { selectedValue: getCurrentPlatformId() });
         }
         platformSelect.value = getCurrentPlatformId();
-        durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value, 0);
-        platformSelect.addEventListener("change", function() {
+        durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value, courseSelect.value, 0);
+        function refreshDurationOptions() {
             var keep = durationSelect.value;
-            durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value, 0);
+            durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value, courseSelect.value, 0);
             durationSelect.value = durationSelect.querySelector('option[value="' + keep + '"]') ? keep : "60";
-        });
+        }
+        platformSelect.addEventListener("change", refreshDurationOptions);
+        courseSelect.addEventListener("change", refreshDurationOptions);
 
         var addBtn = document.createElement("button");
         addBtn.type = "button";
@@ -2541,13 +2544,16 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             course.value = currentCourse;
             course.disabled = disabled;
             course.addEventListener("change", () => {
+                const keep = duration.value;
+                duration.innerHTML = buildDurationOptionsHtml(resolveEntryPlatform(item), course.value, 0);
+                duration.value = duration.querySelector(`option[value="${keep}"]`) ? keep : "60";
                 setLessonOverride(item, dateValue, { course: course.value, durationMinutes: Number(duration.value) });
                 onChange();
             });
 
             const duration = document.createElement("select");
             duration.className = "inline-duration-select duration";
-            duration.innerHTML = buildDurationOptionsHtml(resolveEntryPlatform(item), currentDurationMinutes);
+            duration.innerHTML = buildDurationOptionsHtml(resolveEntryPlatform(item), currentCourse, currentDurationMinutes);
             duration.value = String(currentDurationMinutes);
             duration.disabled = disabled;
             duration.addEventListener("change", () => {

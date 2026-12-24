@@ -46,11 +46,15 @@ function getPlatformDisplayName(platformId) {
     return window.APP_MEETING_CONFIG?.getPlatformDisplayName?.(platformId) || "李校来啦";
 }
 
-// 百分缔支持同日 2 节合并为 2 小时（120 分钟），其他平台仍为 30/60 分钟
-function normalizeDurationMinutes(value, platformId) {
+// 仅百分缔单词课支持同日 2 节合并为 2 小时（120 分钟），其他仍为 30/60 分钟
+function allowsTwoHours(platformId, course) {
+    return normalizePlatformId(platformId) === "baifendii" && String(course || "").trim() === "单词";
+}
+
+function normalizeDurationMinutes(value, platformId, course) {
     const minutes = Number(value);
     if (minutes === 30) return 30;
-    if (minutes === 120 && normalizePlatformId(platformId) === "baifendii") return 120;
+    if (minutes === 120 && allowsTwoHours(platformId, course)) return 120;
     return 60;
 }
 
@@ -58,14 +62,14 @@ function formatDurationHours(minutes) {
     return `${Number(minutes) / 60}小时`;
 }
 
-function buildDurationOptionsHtml(platformId) {
-    const values = normalizePlatformId(platformId) === "baifendii" ? [30, 60, 120] : [30, 60];
+function buildDurationOptionsHtml(platformId, course) {
+    const values = allowsTwoHours(platformId, course) ? [30, 60, 120] : [30, 60];
     return values.map((value) => `<option value="${value}">${value / 60}小时</option>`).join("");
 }
 
 function syncDurationOptions() {
     const keep = durationSelect.value;
-    durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value);
+    durationSelect.innerHTML = buildDurationOptionsHtml(platformSelect.value, courseSelect.value);
     durationSelect.value = durationSelect.querySelector(`option[value="${keep}"]`) ? keep : "60";
 }
 
@@ -100,12 +104,13 @@ function normalizeEntry(entry) {
         ? entry.days.filter((day) => WEEK_DAYS.includes(day))
         : [];
     const platform = normalizePlatformId(entry.platform || DEFAULT_PLATFORM_ID);
+    const course = String(entry.course || "单词").trim() || "单词";
     const normalized = {
         id: String(entry.id || generateId()),
         student: String(entry.student || "").trim(),
         platform,
-        course: String(entry.course || "单词").trim() || "单词",
-        durationMinutes: normalizeDurationMinutes(entry.durationMinutes, platform),
+        course,
+        durationMinutes: normalizeDurationMinutes(entry.durationMinutes, platform, course),
         days,
         period: String(entry.period || "晚上").trim() || "晚上",
         time: String(entry.time || "").trim(),
@@ -477,6 +482,7 @@ function bindEvents() {
     keywordInput.addEventListener("input", renderTable);
     platformFilter?.addEventListener("change", renderTable);
     platformSelect.addEventListener("change", syncDurationOptions);
+    courseSelect.addEventListener("change", syncDurationOptions);
     entryForm.addEventListener("submit", handleSubmit);
     entriesTableBody.addEventListener("click", handleTableAction);
     hiddenStudentsTableBody?.addEventListener("click", (event) => {

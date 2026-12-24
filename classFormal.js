@@ -15,8 +15,7 @@ import {
     getStatsDateRangeSelection,
     formatLocalDateYmd,
     parseLocalDateYmd,
-    resolveStudentDurationMinutes,
-    resolveScheduledDurationMinutes
+    applyScheduledDurationToForm
 } from './commonFunctions.js'
 import {
     initFeedbackStatInputs,
@@ -178,16 +177,9 @@ function syncClassDurationOptions() {
     if (!enabled && select.value === '2') select.value = '1';
 }
 
-// 按「新课时间」当天的排课自动带出时长（所有平台），保证与排课一致
-async function applyScheduledDuration(userName) {
-    if (!userName) return;
-    const dateValue = formatLocalDateYmd(document.getElementById('classDateTime').value);
-    const minutes = await resolveScheduledDurationMinutes(userName, dateValue, '词汇课');
-    if (!minutes || document.getElementById('userName').value !== userName) return;
-    const select = document.getElementById('classDuration');
-    const value = String(minutes / 60);
-    if (!select.querySelector(`option[value="${value}"]`)) return;
-    select.value = value;
+// 按「新课时间」当天排课带出时长（所有平台），带不出时默认 1 小时
+async function applyScheduledDuration() {
+    await applyScheduledDurationToForm('词汇课', '1');
     syncClassDurationOptions();
 }
 
@@ -348,17 +340,6 @@ export function updateLabel() {
         courseLabel.textContent = userDataForSelectedUser.course;
         courseWordCountLabel.textContent = userDataForSelectedUser.courseWordCount;
         currentDate.setHours(...userDataForSelectedUser.hours, 0, 0);
-        let duration = userInfo.duration.toString()
-        const scheduleDurationMinutes = resolveStudentDurationMinutes(
-            userName,
-            userInfo.course?.includes("阅读") ? "阅读" : "单词"
-        );
-        if (scheduleDurationMinutes) {
-            duration = (scheduleDurationMinutes / 60).toString();
-        }
-        const durationSelect = document.getElementById("classDuration");
-        durationSelect.value = duration
-        syncClassDurationOptions();
     } else {
         courseLabel.textContent = '';
         courseWordCountLabel.textContent = '';
@@ -373,7 +354,7 @@ export function updateLabel() {
     const formattedCurrentDate = `${year}-${month}-${day}T${hours}:${minutes}`;
     document.getElementById("classDateTime").value = formattedCurrentDate;
     document.getElementById("reviewTime").value = formattedCurrentDate;
-    applyScheduledDuration(userName);
+    applyScheduledDuration();
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
     const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
@@ -402,7 +383,7 @@ export function updateLabel() {
 initPlatformSelector();
 setInitialDateTime();
 updateUserNameOptions();
-document.getElementById("classDateTime")?.addEventListener("change", () => applyScheduledDuration(document.getElementById("userName").value));
+document.getElementById("classDateTime")?.addEventListener("change", applyScheduledDuration);
 initReviewWordFirstBlurAutoSync();
 renderMonthProgressBadge();
 

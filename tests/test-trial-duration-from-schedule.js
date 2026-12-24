@@ -8,47 +8,23 @@ const classTrialPath = path.join(__dirname, '..', 'classTrial.js');
 const commonContent = fs.readFileSync(commonFunctionsPath, 'utf8');
 const classTrialContent = fs.readFileSync(classTrialPath, 'utf8');
 
-// 1. commonFunctions.js 应导出 resolveTrialDurationMinutes
+// 1. 体验课时长按「新课时间」当天排课带出（每周课 + 临时课同等对待），不再使用不看日期的旧逻辑
 assert(
-    commonContent.includes('resolveTrialDurationMinutes'),
-    'commonFunctions.js 应包含 resolveTrialDurationMinutes 函数'
+    !commonContent.includes('resolveTrialDurationMinutes') && !classTrialContent.includes('resolveTrialDurationMinutes'),
+    '体验课不应再使用不看日期的 resolveTrialDurationMinutes'
 );
 
 assert(
-    /export\s+function\s+resolveTrialDurationMinutes/.test(commonContent),
-    'resolveTrialDurationMinutes 应被 export 为具名函数'
+    classTrialContent.includes('applyScheduledDurationToForm("体验课", getDefaultTrialDurationHours(getCurrentPlatformId()))'),
+    'classTrial.js 应按当天排课带出体验课时长，带不出时用平台默认'
 );
 
-// 2. resolveTrialDurationMinutes 应读取 schedule-extra-entries-v1
+// 2. 选学员、页面加载、改新课时间时都应重新带出
 assert(
-    commonContent.includes('schedule-extra-entries-v1') || commonContent.includes('EXTRA_ENTRIES_STORAGE_KEY'),
-    'resolveTrialDurationMinutes 应读取 schedule-extra-entries-v1（临时加课）'
-);
-
-// 3. resolveTrialDurationMinutes 应读取 schedule-config-override-v1
-assert(
-    commonContent.includes('schedule-config-override-v1') || commonContent.includes('SCHEDULE_CONFIG_OVERRIDE_KEY'),
-    'resolveTrialDurationMinutes 应读取 schedule-config-override-v1'
-);
-
-// 4. classTrial.js 应导入并使用 resolveTrialDurationMinutes
-assert(
-    classTrialContent.includes('resolveTrialDurationMinutes'),
-    'classTrial.js 应导入 resolveTrialDurationMinutes'
-);
-
-// 5. classTrial.js 应有 userName change 事件监听来更新 duration
-assert(
-    /userName.*change|addEventListener.*change.*userName|userName.*addEventListener/i.test(classTrialContent)
-    || classTrialContent.includes('syncTrialDurationForSelectedStudent'),
-    'classTrial.js 应在 userName 选择变化时更新 duration'
-);
-
-// 6. classTrial.js 页面加载时应触发 duration 覆盖（不只是平台默认值）
-assert(
-    classTrialContent.includes('syncTrialDurationForSelectedStudent')
-    || classTrialContent.includes('resolveTrialDurationMinutes'),
-    'classTrial.js 页面加载时应尝试从排课配置覆盖 duration'
+    classTrialContent.includes('userNameSelect.addEventListener("change", syncTrialDurationForSelectedStudent)')
+        && classTrialContent.includes('window.addEventListener("load", syncTrialDurationForSelectedStudent)')
+        && classTrialContent.includes('getElementById("classDateTime")?.addEventListener("change", syncTrialDurationForSelectedStudent)'),
+    'classTrial.js 应在选学员、加载、改新课时间时更新 duration'
 );
 
 // 7. loadScheduleOverrideStudents 应只返回 course="体验" 的学生

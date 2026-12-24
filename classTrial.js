@@ -1,4 +1,4 @@
-import {copyToClipboard, getRandomMotto, showAlert, showLongText, storeClassStatistics, validateBeforeClassFeedbackSubmit, filterLegacyStudents, resolveClassFeedbackDurationHours, formatLocalDateYmd, resolveTrialDurationMinutes} from './commonFunctions.js'
+import {copyToClipboard, getRandomMotto, showAlert, showLongText, storeClassStatistics, validateBeforeClassFeedbackSubmit, filterLegacyStudents, resolveClassFeedbackDurationHours, formatLocalDateYmd, applyScheduledDurationToForm} from './commonFunctions.js'
 // Attach the function when the page loads
 // window.addEventListener("load", copyToClipboard);
 const setInitialDateTime = () => {
@@ -57,24 +57,9 @@ function getDefaultTrialDurationHours(platformId) {
     return normalizePlatformId(platformId) === "maisuiyingyu" ? "0.5" : "1";
 }
 
-function syncTrialDurationDefaultByPlatform() {
-    const durationSelect = document.getElementById("classDuration");
-    if (!durationSelect) return;
-    durationSelect.value = getDefaultTrialDurationHours(getCurrentPlatformId());
-}
-
+// 按「新课时间」当天排课带出体验课时长，带不出时用平台默认（麦穗 0.5 小时，其他 1 小时）
 function syncTrialDurationForSelectedStudent() {
-    const userNameSelect = document.getElementById("userName");
-    const durationSelect = document.getElementById("classDuration");
-    if (!userNameSelect || !durationSelect) return;
-    const userName = userNameSelect.value;
-    if (!userName) return;
-    const trialDurationMinutes = resolveTrialDurationMinutes(userName, getCurrentPlatformId());
-    if (trialDurationMinutes) {
-        durationSelect.value = (trialDurationMinutes / 60).toString();
-    } else {
-        syncTrialDurationDefaultByPlatform();
-    }
+    return applyScheduledDurationToForm("体验课", getDefaultTrialDurationHours(getCurrentPlatformId()));
 }
 
 function initPlatformSelector() {
@@ -240,6 +225,7 @@ window.addEventListener("load", () => {
     if (userNameSelect) {
         userNameSelect.addEventListener("change", syncTrialDurationForSelectedStudent);
     }
+    document.getElementById("classDateTime")?.addEventListener("change", syncTrialDurationForSelectedStudent);
 });
 
 // JavaScript code for the button click functions
