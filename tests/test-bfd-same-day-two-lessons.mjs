@@ -33,12 +33,3 @@ test('仅百分缔可选 2 小时，切到其他平台时重置为 1 小时', ()
         select.value = '2';
     }
 });
-
-test('同日同课型多条排课时长合计等于提交时长时视为匹配', () => {
-    const match = new Function(`${extract('commonFunctions.js', 'matchEntriesBySubmittedDuration')};return matchEntriesBySubmittedDuration`)();
-    const two = [{id: 'a', durationMinutes: 60}, {id: 'b', durationMinutes: 60}];
-    assert.deepEqual(match(two, 120).map(e => e.id), ['a', 'b']);
-    assert.deepEqual(match(two, 60).map(e => e.id), ['a', 'b'], '单节 60 分钟仍精确匹配');
-    assert.deepEqual(match([{id: 'a', durationMinutes: 60}], 120), [], '只排一节时 2 小时仍提示差异');
-    assert.deepEqual(match([{id: 'a', durationMinutes: 30}, {id: 'b', durationMinutes: 60}], 120), []);
-});

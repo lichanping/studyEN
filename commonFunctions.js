@@ -2641,14 +2641,6 @@ async function loadScheduleEntries() {
     return cachedScheduleEntries;
 }
 
-// 同日多节同课型排课（如两节 60 分钟）合计等于提交时长时，视为整体匹配
-function matchEntriesBySubmittedDuration(courseEntries, submittedDurationMinutes) {
-    const exact = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
-    if (exact.length > 0 || courseEntries.length < 2) return exact;
-    const total = courseEntries.reduce((sum, entry) => sum + (Number(entry.durationMinutes) || 0), 0);
-    return total === submittedDurationMinutes ? courseEntries : [];
-}
-
 /**
  * 课堂反馈前的排课校验函数
  * @param {string} courseType - 课程类型，如 "词汇课"、"阅读课"、"体验课"
@@ -2688,7 +2680,7 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
         const studentEntriesAll = platformDayEntriesAll.filter((entry) => entry.student === userName);
         const courseEntriesAll = studentEntriesAll.filter((entry) => entry.course === submittedCourse);
         const submittedDurationMinutes = resolveSubmittedDurationMinutes(classDurationValue, courseEntriesAll, 60);
-        const matchedEntriesAll = matchEntriesBySubmittedDuration(courseEntriesAll, submittedDurationMinutes);
+        const matchedEntriesAll = courseEntriesAll.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
 
         // 检查是否标记了请假
         if (matchedEntriesAll.some(entry => wasCancelledEntry(entry, dateValue, cancellationState))) {
@@ -2710,7 +2702,7 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
 
         const studentEntries = dayEntries.filter((entry) => entry.student === userName);
         const courseEntries = studentEntries.filter((entry) => entry.course === submittedCourse);
-        const matchedEntries = matchEntriesBySubmittedDuration(courseEntries, submittedDurationMinutes);
+        const matchedEntries = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
 
         if (matchedEntries.length > 0) {
             // 校验通过，清理该学员残留的自动补录条目（先异常提交后改回正确课程的场景）
