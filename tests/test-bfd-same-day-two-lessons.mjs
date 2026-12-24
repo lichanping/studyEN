@@ -84,3 +84,49 @@ test('百分缔反馈时长与当天排课不一致时报错拦截，其他平�
     assert.ok(validator.includes('buildDurationMismatchError(currentPlatformId, courseEntries, submittedDurationMinutes)'));
     assert.equal(validator.includes('matchEntriesBySubmittedDuration'), false, '时长需完全一致，不再按合计匹配');
 });
+
+test('学生管理页：时长按小时显示，仅百分缔可存 2 小时，其他平台仍归一为 0.5/1 小时', () => {
+    const file = 'schedule-students-manage.js';
+    const fns = new Function('normalizePlatformId', `${extract(file, 'normalizeDurationMinutes')}
+        ${extract(file, 'formatDurationHours')}
+        ${extract(file, 'buildDurationOptionsHtml')}
+        return {normalizeDurationMinutes, formatDurationHours, buildDurationOptionsHtml};`)(id => id);
+    assert.equal(fns.normalizeDurationMinutes(120, 'baifendii'), 120);
+    assert.equal(fns.normalizeDurationMinutes(120, 'lixiaolaila'), 60);
+    assert.equal(fns.normalizeDurationMinutes(30, 'zhixiaoyi'), 30);
+    assert.equal(fns.normalizeDurationMinutes(undefined, 'baifendii'), 60);
+    assert.deepEqual([30, 60, 120].map(fns.formatDurationHours), ['0.5小时', '1小时', '2小时']);
+    assert.ok(fns.buildDurationOptionsHtml('baifendii').includes('<option value="120">2小时</option>'));
+    assert.equal(fns.buildDurationOptionsHtml('lixiaolaila'), '<option value="30">0.5小时</option><option value="60">1小时</option>');
+
+    const js = source(file);
+    assert.ok(js.includes('durationMinutes: normalizeDurationMinutes(entry.durationMinutes, platform)'));
+    assert.ok(js.includes('<td>${formatDurationHours(item.durationMinutes)}</td>'));
+    assert.match(js, /function fillForm[\s\S]*?syncDurationOptions\(\);\s*durationSelect\.value = String\(item\.durationMinutes\)/);
+    assert.match(js, /platformSelect\.addEventListener\("change", syncDurationOptions\)/);
+    const html = source('schedule-students-manage.html');
+    assert.ok(html.includes('<label for="durationSelect">时长</label>'));
+    assert.ok(html.includes('<option value="30">0.5小时</option>'));
+    assert.equal(html.includes('时长(分钟)'), false);
+});
+
+test('学生管理页切换平台：离开百分缔时 2 小时重置为 1 小时，其他时长保留', () => {
+    const file = 'schedule-students-manage.js';
+    const durationSelect = {value: '60', innerHTML: '',
+        querySelector(selector) { return this.innerHTML.includes(selector.match(/value="\d+"/)[0]) ? {} : null; }};
+    const platformSelect = {value: 'baifendii'};
+    const sync = new Function('normalizePlatformId', 'durationSelect', 'platformSelect',
+        `${extract(file, 'buildDurationOptionsHtml')}
+         ${extract(file, 'syncDurationOptions')}
+         return syncDurationOptions;`)(id => id, durationSelect, platformSelect);
+    sync();
+    durationSelect.value = '120';
+    sync();
+    assert.equal(durationSelect.value, '120');
+    platformSelect.value = 'lixiaolaila';
+    sync();
+    assert.equal(durationSelect.value, '60');
+    durationSelect.value = '30';
+    sync();
+    assert.equal(durationSelect.value, '30');
+});
