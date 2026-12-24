@@ -2350,7 +2350,7 @@ function resolveEntryByOverride(entry, dateValue, lessonOverrideState) {
     return {
         ...entry,
         course: overrideCourse || String(entry.course || "").trim(),
-        durationMinutes: (overrideDuration === 30 || overrideDuration === 60)
+        durationMinutes: (overrideDuration === 30 || overrideDuration === 60 || overrideDuration === 120)
             ? overrideDuration
             : (Number(entry.durationMinutes) || 60)
     };
@@ -2397,86 +2397,9 @@ export function resolveSubmittedDurationMinutes(classDurationValue, courseEntrie
     return Number(fallbackMinutes) || 60;
 }
 
-/**
- * 从排课配置中查找学生的课时时长（分钟）。
- * 优先级：localStorage override (schedule-config-override-v1) > 返回 null（由调用方 fallback）
- *
- * @param {string} studentName - 学生姓名
- * @param {string} courseKeyword - 课程关键词，如 "单词"、"阅读"
- * @returns {number|null} durationMinutes，未找到返回 null
- */
-export function resolveStudentDurationMinutes(studentName, courseKeyword = "") {
-    try {
-        const raw = localStorage.getItem(SCHEDULE_CONFIG_OVERRIDE_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
-        const normalizedCourse = normalizeSubmittedCourseType(courseKeyword);
-
-        for (const entry of entries) {
-            if (String(entry.student || "").trim() !== studentName) continue;
-            const entryCourse = normalizeSubmittedCourseType(entry.course || "");
-            if (normalizedCourse && entryCourse !== normalizedCourse) continue;
-            const minutes = Number(entry.durationMinutes);
-            if (Number.isFinite(minutes) && minutes > 0) return minutes;
-        }
-    } catch (error) {
-        console.warn("resolveStudentDurationMinutes: 读取排课覆盖配置失败:", error);
-    }
-    return null;
-}
-
-/**
- * 从排课临时加课和覆盖配置中查找体验课的课时时长。
- * 优先级：schedule-extra-entries-v1 > schedule-config-override-v1 > null
- *
- * @param {string} studentName - 学生姓名
- * @param {string} platformId - 平台 ID
- * @returns {number|null} durationMinutes，未找到返回 null
- */
-export function resolveTrialDurationMinutes(studentName, platformId) {
-    const normalizedPlatform = normalizeSubmittedCourseType(platformId || "").toLowerCase() || "lixiaolaila";
-
-    // 1. 从 schedule-extra-entries-v1（临时加课）查找
-    try {
-        const extraRaw = localStorage.getItem(EXTRA_ENTRIES_STORAGE_KEY);
-        const extraParsed = extraRaw ? JSON.parse(extraRaw) : {};
-        if (extraParsed && typeof extraParsed === "object") {
-            for (const [, entries] of Object.entries(extraParsed)) {
-                if (!Array.isArray(entries)) continue;
-                for (const entry of entries) {
-                    const entryPlatform = String(entry?.platform || "lixiaolaila").trim().toLowerCase();
-                    const entryCourse = String(entry?.course || "").trim();
-                    if (entryPlatform !== normalizedPlatform) continue;
-                    if (entryCourse !== "体验") continue;
-                    if (String(entry?.student || "").trim() !== studentName) continue;
-                    const minutes = Number(entry.durationMinutes);
-                    if (Number.isFinite(minutes) && minutes > 0) return minutes;
-                }
-            }
-        }
-    } catch (error) {
-        console.warn("resolveTrialDurationMinutes: 读取临时加课配置失败:", error);
-    }
-
-    // 2. 从 schedule-config-override-v1 查找
-    try {
-        const overrideRaw = localStorage.getItem(SCHEDULE_CONFIG_OVERRIDE_KEY);
-        const overrideParsed = overrideRaw ? JSON.parse(overrideRaw) : null;
-        const entries = Array.isArray(overrideParsed?.entries) ? overrideParsed.entries : [];
-        for (const entry of entries) {
-            const entryPlatform = String(entry?.platform || "lixiaolaila").trim().toLowerCase();
-            const entryCourse = String(entry?.course || "").trim();
-            if (entryPlatform !== normalizedPlatform) continue;
-            if (entryCourse !== "体验") continue;
-            if (String(entry?.student || "").trim() !== studentName) continue;
-            const minutes = Number(entry.durationMinutes);
-            if (Number.isFinite(minutes) && minutes > 0) return minutes;
-        }
-    } catch (error) {
-        console.warn("resolveTrialDurationMinutes: 读取排课覆盖配置失败:", error);
-    }
-
-    return null;
+// 每周课在当天的星期且未停排才算当天排课
+function isScheduledOn(entry, weekDay) {
+    return Array.isArray(entry?.days) && entry.days.includes(weekDay) && !entry.disabled;
 }
 
 export async function resolveClassFeedbackDurationHours(courseType = "词汇课") {
@@ -2502,7 +2425,7 @@ export async function resolveClassFeedbackDurationHours(courseType = "词汇课"
         const extraResolved = loadExtraEntriesForDate(dateValue)
             .map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState));
         const dayEntries = allEntries
-            .filter((entry) => Array.isArray(entry.days) && entry.days.includes(weekDay))
+            .filter((entry) => isScheduledOn(entry, weekDay))
             .map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState))
             .concat(extraResolved)
             .filter((entry) => entryBelongsToCurrentPlatform(entry, currentPlatformId))
@@ -2641,6 +2564,57 @@ async function loadScheduleEntries() {
     return cachedScheduleEntries;
 }
 
+// 按日期读取当前平台该学员同课型的有效排课时长（与反馈校验同口径）；时长不唯一或无排课时返回 null
+export async function resolveScheduledDurationMinutes(studentName, dateValue, courseType = "词汇课") {
+    try {
+        const submittedCourse = normalizeSubmittedCourseType(courseType);
+        const weekDay = getDayFromDateValue(dateValue);
+        const currentPlatformId = getCurrentSchedulePlatformId();
+        const cancellationState = parseStorageObject(CANCELLATION_STORAGE_KEY);
+        const lessonOverrideState = parseStorageObject(LESSON_OVERRIDE_STORAGE_KEY);
+        const entries = (await loadScheduleEntries())
+            .filter((entry) => isScheduledOn(entry, weekDay))
+            .concat(loadExtraEntriesForDate(dateValue))
+            .map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState))
+            .filter((entry) => entryBelongsToCurrentPlatform(entry, currentPlatformId)
+                && !isCancelledEntry(entry, dateValue, cancellationState)
+                && entry.student === studentName
+                && entry.course === submittedCourse);
+        const durations = toUniqueList(entries.map((entry) => Number(entry.durationMinutes)));
+        return durations.length === 1 ? durations[0] : null;
+    } catch (error) {
+        console.warn("读取排课时长失败:", error);
+        return null;
+    }
+}
+
+// 正式课、阅读课、体验课共用：按「新课时间」当天排课带出时长，带不出或本页无该选项时用页面默认
+export async function applyScheduledDurationToForm(courseType, defaultHours) {
+    const userName = document.getElementById("userName")?.value || "";
+    const dateTime = document.getElementById("classDateTime")?.value || "";
+    const select = document.getElementById("classDuration");
+    if (!select) return;
+    const minutes = userName && dateTime
+        ? await resolveScheduledDurationMinutes(userName, getDateValueFromDateTime(dateTime), courseType)
+        : null;
+    if ((document.getElementById("userName")?.value || "") !== userName) return;
+    const value = minutes ? String(minutes / 60) : String(defaultHours);
+    select.value = select.querySelector(`option[value="${value}"]`) ? value : String(defaultHours);
+}
+
+// 反馈时长须与当天排课一致（所有平台）；不一致时返回拦截提示
+function buildDurationMismatchError(courseEntries, submittedDurationMinutes) {
+    const scheduled = toUniqueList(courseEntries.map((entry) => Number(entry.durationMinutes)));
+    if (scheduled.length === 0 || scheduled.includes(submittedDurationMinutes)) return "";
+    const toHours = (minutes) => `${minutes / 60}小时`;
+    return [
+        "❌ 时长与排课不一致，无法提交",
+        `提交 ${toHours(submittedDurationMinutes)}，排课 ${scheduled.map(toHours).join("、")}`,
+        "",
+        "请先在排课页把当天时长改成一致，或修改本页时长后再提交。"
+    ].join("\n");
+}
+
 /**
  * 课堂反馈前的排课校验函数
  * @param {string} courseType - 课程类型，如 "词汇课"、"阅读课"、"体验课"
@@ -2672,7 +2646,7 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
         const extraResolved = extraEntries.map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState));
 
         const dayEntriesAll = allEntries
-            .filter((entry) => Array.isArray(entry.days) && entry.days.includes(weekDay))
+            .filter((entry) => isScheduledOn(entry, weekDay))
             .map((entry) => resolveEntryByOverride(entry, dateValue, lessonOverrideState))
             .concat(extraResolved);
         const platformDayEntriesAll = dayEntriesAll.filter((entry) => entryBelongsToCurrentPlatform(entry, currentPlatformId));
@@ -2703,6 +2677,12 @@ export async function validateBeforeClassFeedbackSubmit(courseType = "词汇课"
         const studentEntries = dayEntries.filter((entry) => entry.student === userName);
         const courseEntries = studentEntries.filter((entry) => entry.course === submittedCourse);
         const matchedEntries = courseEntries.filter((entry) => Number(entry.durationMinutes) === submittedDurationMinutes);
+
+        const durationError = buildDurationMismatchError(courseEntries, submittedDurationMinutes);
+        if (durationError) {
+            alert(durationError);
+            return false;
+        }
 
         if (matchedEntries.length > 0) {
             // 校验通过，清理该学员残留的自动补录条目（先异常提交后改回正确课程的场景）

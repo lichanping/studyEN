@@ -10,7 +10,7 @@ import {
     filterLegacyStudents,
     formatLocalDateYmd,
     parseLocalDateYmd,
-    resolveStudentDurationMinutes
+    applyScheduledDurationToForm
 } from './commonFunctions.js'
 
 const setInitialDateTime = () => {
@@ -33,6 +33,9 @@ window.addEventListener("load", setInitialDateTime);
 window.addEventListener('load', initPlatformSelector);
 window.addEventListener('load', updateUserNameOptions2);
 window.addEventListener("load", updateLabel2);
+window.addEventListener("load", () => {
+    document.getElementById("classDateTime")?.addEventListener("change", () => applyScheduledDurationToForm("阅读课", "1"));
+});
 
 const teacherData = {
     "liTeacher": {
@@ -239,16 +242,6 @@ export function updateLabel2() {
         courseLabel.textContent = userDataForSelectedUser.course;
         courseWordCountLabel.textContent = userDataForSelectedUser.courseWordCount;
         currentDate.setHours(...userDataForSelectedUser.hours, 0, 0);
-        let duration = userInfo.duration.toString()
-        const scheduleDurationMinutes = resolveStudentDurationMinutes(
-            userName,
-            userInfo.course?.includes("阅读") ? "阅读" : "单词"
-        );
-        if (scheduleDurationMinutes) {
-            duration = (scheduleDurationMinutes / 60).toString();
-        }
-        const durationSelect = document.getElementById("classDuration");
-        durationSelect.value = duration
     } else {
         courseLabel.textContent = '';
     }
@@ -262,6 +255,7 @@ export function updateLabel2() {
     const formattedCurrentDate = `${year}-${month}-${day}T${hours}:${minutes}`;
     document.getElementById("classDateTime").value = formattedCurrentDate;
     document.getElementById("reviewTime").value = formattedCurrentDate;
+    applyScheduledDurationToForm("阅读课", "1");
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
     const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
