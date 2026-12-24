@@ -15,7 +15,7 @@ import {
     getStatsDateRangeSelection,
     formatLocalDateYmd,
     parseLocalDateYmd,
-    resolveStudentDurationMinutes
+    applyScheduledDurationToForm
 } from './commonFunctions.js'
 import {
     initFeedbackStatInputs,
@@ -167,6 +167,22 @@ function updateAiToolNoticeButton() {
     if (button) button.hidden = getCurrentPlatformId() !== 'baifendii';
 }
 
+function syncClassDurationOptions() {
+    const select = document.getElementById('classDuration');
+    const option = select?.querySelector('option[value="2"]');
+    if (!option) return;
+    const enabled = getCurrentPlatformId() === 'baifendii';
+    option.hidden = !enabled;
+    option.disabled = !enabled;
+    if (!enabled && select.value === '2') select.value = '1';
+}
+
+// 按「新课时间」当天排课带出时长（所有平台），带不出时默认 1 小时
+async function applyScheduledDuration() {
+    await applyScheduledDurationToForm('词汇课', '1');
+    syncClassDurationOptions();
+}
+
 export function handleAiToolNoticeClick() {
     if (getCurrentPlatformId() !== 'baifendii') return;
     const studentName = document.getElementById('userName').value.trim();
@@ -199,10 +215,12 @@ function initPlatformSelector() {
     select.value = storedPlatformId;
     localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, normalizePlatformId(select.value));
     updateAiToolNoticeButton();
+    syncClassDurationOptions();
     select.addEventListener("change", () => {
         const next = normalizePlatformId(select.value);
         localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, next);
         updateAiToolNoticeButton();
+        syncClassDurationOptions();
         updateUserNameOptions();
     });
 }
@@ -322,16 +340,6 @@ export function updateLabel() {
         courseLabel.textContent = userDataForSelectedUser.course;
         courseWordCountLabel.textContent = userDataForSelectedUser.courseWordCount;
         currentDate.setHours(...userDataForSelectedUser.hours, 0, 0);
-        let duration = userInfo.duration.toString()
-        const scheduleDurationMinutes = resolveStudentDurationMinutes(
-            userName,
-            userInfo.course?.includes("阅读") ? "阅读" : "单词"
-        );
-        if (scheduleDurationMinutes) {
-            duration = (scheduleDurationMinutes / 60).toString();
-        }
-        const durationSelect = document.getElementById("classDuration");
-        durationSelect.value = duration
     } else {
         courseLabel.textContent = '';
         courseWordCountLabel.textContent = '';
@@ -346,6 +354,7 @@ export function updateLabel() {
     const formattedCurrentDate = `${year}-${month}-${day}T${hours}:${minutes}`;
     document.getElementById("classDateTime").value = formattedCurrentDate;
     document.getElementById("reviewTime").value = formattedCurrentDate;
+    applyScheduledDuration();
 
     // 获取 localStorage 中 ${userName}_末次复习 的值
     const lastReviewDate = localStorage.getItem(window.APP_MEETING_CONFIG.studentDataKey(`${userName}_末次复习`));
@@ -374,6 +383,7 @@ export function updateLabel() {
 initPlatformSelector();
 setInitialDateTime();
 updateUserNameOptions();
+document.getElementById("classDateTime")?.addEventListener("change", applyScheduledDuration);
 initReviewWordFirstBlurAutoSync();
 renderMonthProgressBadge();
 

@@ -164,7 +164,7 @@ assert(
 
     assert(
         trialJs.includes('classDuration')
-            && trialJs.includes('syncTrialDurationDefaultByPlatform'),
+            && trialJs.includes('getDefaultTrialDurationHours(getCurrentPlatformId())'),
         '体验课页面应按当前平台初始化可编辑课时时长，麦穗默认半小时，其他平台默认一小时'
     );
 
