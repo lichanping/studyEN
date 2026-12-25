@@ -1170,6 +1170,10 @@
         .daily-review-copy { font-size: 13px; padding: 6px 10px; }
         .daily-review-copy.done { color: var(--status-ok-text); border-color: var(--action-restore-border); background: var(--status-ok-bg); }
         .daily-review-editor { margin-top: 12px; padding: 12px; border: 1px dashed var(--primary-btn-border); border-radius: 10px; background: var(--surface); }
+        .daily-review-editor button, .daily-review-editor input, .daily-review-editor select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: var(--card); color: var(--text); font-weight: 600; cursor: pointer; }
+        .daily-review-editor input { cursor: text; font-weight: 400; }
+        .daily-review-editor .daily-review-danger { color: var(--quota-danger-text); border-color: var(--quota-danger-text); background: var(--quota-danger-bg); }
+        .daily-review-editor .daily-review-link { border: none; background: none; color: var(--action-notice-text); text-decoration: underline; padding: 0 4px; }
         .daily-review-editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .daily-review-muted { color: var(--subtle); font-size: 13px; }
         .daily-review-rule-input { width: 260px; font-family: ui-monospace, Menlo, monospace; }
@@ -1244,7 +1248,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     </section>
 
     <section class="panel daily-review-panel" id="dailyReviewBoard">
-        <div class="daily-review-head">
+        <div class="daily-review-head controls">
             <h2 class="appointment-title">今日抗遗忘</h2>
             <span id="dailyReviewSummary" class="daily-review-summary"></span>
             <span class="daily-review-spacer"></span>
