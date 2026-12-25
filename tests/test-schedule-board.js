@@ -109,10 +109,29 @@ async function testAntiForgettingListShouldUseTeacherRecordEndpoint() {
     global.fetch = originalFetch;
 }
 
+async function testAntiForgettingListShouldNotRequireStudentFilters() {
+    const handler = await loadHandler();
+    const originalFetch = global.fetch;
+    global.fetch = async () => new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+    });
+
+    const resp = await handler({
+        method: "POST",
+        url: "https://example.test/.netlify/functions/schedule-board",
+        json: async () => ({ token: "test-token", userId: "u1", mode: "anti-forgetting-list" })
+    });
+
+    assert.strictEqual(resp.status, 200, "teacher record endpoint returns all students, so student/date filters must be optional");
+    global.fetch = originalFetch;
+}
+
 async function run() {
     await testCompletedModeShouldForwardPageParams();
     await testCompletedModeShouldFallbackToDefaultPageParams();
     await testAntiForgettingListShouldUseTeacherRecordEndpoint();
+    await testAntiForgettingListShouldNotRequireStudentFilters();
     console.log("test-schedule-board passed");
 }
 

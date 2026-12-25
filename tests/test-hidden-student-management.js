@@ -117,4 +117,11 @@ assert(
     'schedule-students-manage.js 应绑定添加和取消隐藏事件'
 );
 
+assert(
+    scheduleManageHtml.includes('<button id="exportOverrideButton" title="下载当前排课名单为 JSON 文件，不会修改数据">备份排课名单</button>')
+        && !scheduleManageHtml.includes('导出本地覆盖')
+        && getFunctionBody(scheduleManageJs, 'exportOverride').includes('当前没有可备份的排课名单（正在使用内置配置）'),
+    '排课学生管理的导出按钮应叫「备份排课名单」，并说明只下载、不修改数据'
+);
+
 console.log('test-hidden-student-management passed');

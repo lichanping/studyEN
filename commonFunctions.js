@@ -294,11 +294,15 @@ export function validateLogin() {
 }
 
 
-export function handleReviewLateReminderClick() {
-    const userName = document.getElementById("userName").value;
-    const warningMessage = `尊敬的家长，您好！
+export function buildNoReviewReminderMessage() {
+    return `尊敬的家长，您好！
 
 今天咱们没有特定的抗遗忘学习安排，正好利用这段时间把之前学过的内容拿出来复习复习，加深印象～ 🌟`;
+}
+
+export function handleReviewLateReminderClick() {
+    const userName = document.getElementById("userName").value;
+    const warningMessage = buildNoReviewReminderMessage();
     copyToClipboard(warningMessage);
     showLongText(`${warningMessage}`);
 }
