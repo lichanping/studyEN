@@ -157,7 +157,7 @@ test('今日名单：按平台分组排序，组内有复习在前；册数=命�
         ['小周', 'zhixiaoyi', 1]
     ]);
     assert.ok(calls.includes('小周|zhixiaoyi'));
-    assert.deepEqual(summary, { total: 6, reviewStudents: 4, books: 5, noReviewStudents: 2 });
+    assert.deepEqual(summary, { total: 6, reviewStudents: 4, books: 5, noReviewStudents: 2, platformOnlyStudents: [] });
 });
 
 test('会议通知文案：复用排课页抗遗忘通知内容，会议号由调用方按平台传入', () => {
@@ -188,7 +188,7 @@ test('排课页：新增今日抗遗忘面板，提醒时间和抗遗忘通知�
     const panelEnd = html.indexOf('</section>', panelStart);
     const panel = html.slice(panelStart, panelEnd);
     for (const id of ['antiForgettingStartTime', 'antiForgettingNotifyButton', 'dailyReviewRulesButton',
-        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewTable']) {
+        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewPlatformStatus', 'dailyReviewTable']) {
         assert.ok(panel.includes(`id="${id}"`), `面板内应包含 #${id}`);
     }
     const quotaStart = html.indexOf('课时余额检查');
@@ -200,4 +200,96 @@ test('排课页：新增今日抗遗忘面板，提醒时间和抗遗忘通知�
     assert.ok(panelStart > html.indexOf('课时余额检查'), '今日抗遗忘面板应位于课时余额检查下方');
     assert.match(html, /import \{[^}]*mountDailyReviewBoard[^}]*\} from '\.\/anti-forgetting-daily-board-ui\.mjs\?v=[\w-]+'/);
     assert.match(html, /buildReviewNoticeMessage\(clock,/, '原抗遗忘通知应复用同一份文案');
+});
+
+const ts = (year, month, day) => new Date(year, month - 1, day).getTime();
+const lxllPayload = {
+    data: [
+        { time: ts(2026, 12, 24), students: [{ studentName: '何浩然', antiForgets: [{ trainTime: ts(2026, 12, 23) }] }] },
+        {
+            time: ts(2026, 12, 25),
+            students: [
+                { studentName: '何浩然', antiForgets: [{ trainTime: ts(2026, 12, 19) }, { trainTime: ts(2026, 12, 10), materialName: 'A' }, { trainTime: ts(2026, 12, 10), materialName: 'B' }] },
+                { studentName: '小明哥', antiForgets: [{ trainTime: ts(2026, 12, 22) }] },
+                { studentName: '空学员', antiForgets: [] }
+            ]
+        }
+    ]
+};
+
+test('李校平台数据：只取当天，按学员（含别名）汇总去重排序的上课日期；结构不对返回 null', () => {
+    const byStudent = board.parseLxllAntiForgetList(lxllPayload, { date: '2026-12-25', normalizeName });
+    assert.deepEqual(Object.fromEntries(byStudent), { 何浩然: ['2026-12-10', '2026-12-19'], 小明: ['2026-12-22'] });
+    assert.equal(board.parseLxllAntiForgetList({ data: [] }, { date: '2026-12-25', normalizeName }).size, 0);
+    assert.equal(board.parseLxllAntiForgetList({ data: { list: [] } }, { date: '2026-12-25', normalizeName }), null);
+    assert.equal(board.parseLxllAntiForgetList(null, { date: '2026-12-25', normalizeName }), null);
+});
+
+const mixedEntries = [
+    { student: '何浩然', platform: 'lixiaolaila', course: '单词' },
+    { student: '胡贝妮', platform: 'lixiaolaila', course: '阅读' },
+    { student: '小明', platform: 'lixiaolaila', course: '单词' },
+    { student: '杨开迪', platform: 'baifendii', course: '单词' }
+];
+const mixedStats = {
+    '何浩然|lixiaolaila': { '2026-12-20': { platform: 'lixiaolaila', type: '词汇课' } },
+    '胡贝妮|lixiaolaila': Object.fromEntries(['2026-12-06', '2026-12-13', '2026-12-19'].map((day) => [day, { platform: 'lixiaolaila', type: '阅读完型语法课' }])),
+    '小明|lixiaolaila': { '2026-12-22': { platform: 'lixiaolaila', type: '词汇课' } },
+    '杨开迪|baifendii': { '2026-12-20': { platform: 'baifendii', type: '词汇课' } }
+};
+const describeRows = (rows) => rows.map((row) => [row.name, row.bookCount,
+    row.hits.map((hit) => `${board.formatReviewHit(hit)}|${hit.source}|${hit.counted}`)]);
+const buildMixed = (platformReviews) => board.buildDailyReview({
+    entries: mixedEntries,
+    date: '2026-12-25',
+    rules: board.resolveReviewRules(null),
+    normalizeName,
+    getClassStats: (name, platform) => mixedStats[`${name}|${platform}`] || {},
+    platformReviews
+});
+
+test('李校已登录：以平台已排为准，平台独有计入并标平台，本地独有标未排不计入，其他平台不受影响', () => {
+    const { rows, summary } = buildMixed({
+        lixiaolaila: { status: 'ok', byStudent: new Map([['何浩然', ['2026-12-10']], ['小明', ['2026-12-22']], ['平台外', ['2026-12-24']]]) }
+    });
+    assert.deepEqual(describeRows(rows), [
+        ['何浩然', 1, ['12-10 平台 第7次(+15)|platform|true']],
+        ['小明', 1, ['12-22 正课 第3次(+3)|both|true']],
+        ['胡贝妮', 0, ['12-06 正课 第9次(+19)|local|false', '12-13 正课 第6次(+12)|local|false', '12-19 正课 第4次(+6)|local|false']],
+        ['杨开迪', 1, ['12-20 正课 第4次(+5)|local|true']]
+    ]);
+    assert.deepEqual(summary, { total: 4, reviewStudents: 3, books: 3, noReviewStudents: 1, platformOnlyStudents: ['平台外'] });
+});
+
+test('李校未登录或查询失败：李校学员按本地记录计算，与原逻辑一致', () => {
+    for (const platformReviews of [undefined, { lixiaolaila: { status: 'not-logged-in' } }, { lixiaolaila: { status: 'error', message: 'x' } }]) {
+        const { rows, summary } = buildMixed(platformReviews);
+        assert.deepEqual(rows.map((row) => [row.name, row.bookCount]), [['胡贝妮', 3], ['小明', 1], ['何浩然', 0], ['杨开迪', 1]]);
+        assert.ok(rows.every((row) => row.hits.every((hit) => hit.source === 'local' && hit.counted)));
+        assert.deepEqual(summary.platformOnlyStudents, []);
+    }
+});
+
+test('拉取李校平台：无 token 不发请求；成功解析；登录失效、接口失败、结构异常都返回错误状态', async () => {
+    const { fetchLxllPlatformReviews } = await import('../anti-forgetting-daily-board-ui.mjs');
+    const storage = (token) => ({ getItem: (key) => ({ 'x-token-c': token, 'x-user-id': 'u1' })[key] ?? null });
+    const calls = [];
+    const respond = (status, body) => async (url, init) => {
+        calls.push([url, JSON.parse(init.body)]);
+        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    };
+    const load = (token, fetchImpl) => fetchLxllPlatformReviews({ date: '2026-12-25', storage: storage(token), fetchImpl, normalizeName });
+
+    assert.deepEqual(await load('', respond(200, lxllPayload)), { status: 'not-logged-in' });
+    assert.equal(calls.length, 0);
+
+    const ok = await load('t1', respond(200, lxllPayload));
+    assert.equal(ok.status, 'ok');
+    assert.deepEqual(Object.fromEntries(ok.byStudent), { 何浩然: ['2026-12-10', '2026-12-19'], 小明: ['2026-12-22'] });
+    assert.deepEqual(calls[0], ['/.netlify/functions/schedule-board', { token: 't1', userId: 'u1', xUa: 'ct=2&v=5.0.96', mode: 'anti-forgetting-list' }]);
+
+    assert.deepEqual(await load('t1', respond(502, { status: 401 })), { status: 'error', message: '登录已失效' });
+    assert.deepEqual(await load('t1', respond(500, {})), { status: 'error', message: '接口异常（HTTP 500）' });
+    assert.deepEqual(await load('t1', respond(200, { data: { x: 1 } })), { status: 'error', message: '返回数据格式异常' });
+    assert.deepEqual(await load('t1', async () => { throw new Error('offline'); }), { status: 'error', message: '网络异常' });
 });

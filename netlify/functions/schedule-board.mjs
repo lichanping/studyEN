@@ -72,13 +72,7 @@ export default async (req) => {
         const pageSize = parsePositiveInt(reqUrl.searchParams.get("pageSize") || body?.pageSize, 50);
         upstreamUrl = `https://apiv2.lxll.com/customer/training/orders?pageNumber=${pageNumber}&pageSize=${pageSize}&status=COMPLETED`;
     } else if (mode === "anti-forgetting-list") {
-        // 抗遗忘复习计划核对：线上真实接口
-        const studentName = sanitizeText(body?.studentName, 64);
-        const startDate = sanitizeText(body?.startDate, 32);
-        const endDate = sanitizeText(body?.endDate, 32);
-        if (!studentName || !startDate || !endDate) {
-            return jsonResponse({ error: "Missing parameters: studentName, startDate, endDate required" }, 400);
-        }
+        // 老师抗遗忘记录：上游返回全部学员的安排，按学员/日期筛选由前端完成
         upstreamUrl = "https://apiv2.lxll.com/customer/anti-forget/record/teacher";
     } else {
         upstreamUrl = "https://apiv2.lxll.com/customer/training/board";

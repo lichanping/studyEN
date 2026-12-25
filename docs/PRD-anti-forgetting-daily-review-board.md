@@ -1,7 +1,7 @@
 # 排课总览「今日抗遗忘」PRD（MVP）
 
 - 文档日期：2026-12-25
-- 版本：v1.0（按设计稿 v4 实现）
+- 版本：v1.1（李校已登录时结合平台已排复习）
 - 分支：`feat/daily-review-notice-board`
 - 影响页面：`schedule.html` 排课总览
 - 设计稿：[控件位置 v2](./daily-review-board-design-v2.png)、[面板与规则 v4](./daily-review-board-design-v4.png)
@@ -47,7 +47,16 @@
 2. 只看与该行平台相同的记录；课型 = 体验课 ? 体验课 : 正课；天数 = 规则[平台][课型]。
 3. 上课日期 + 天数 = 提醒时间所在日期 → 命中 1 册；册数 = 命中的上课日期数（同一天两节记 1 次）。
 
-### 3.4 文案与会议号
+### 3.4 李校平台核对（已登录时）
+
+李校有转交学员（前任老师的正课由你做抗遗忘），本地记录不全，因此李校学员以平台已排为准：
+
+- 刷新或打开页面时，用已登录的李校账号查询一次「老师抗遗忘记录」（全部学员），只取提醒日期当天。
+- 两边都有：正常计入；仅平台有：计入，来源显示「平台」；仅本地有：不计入，标「平台未排」。
+- 未登录 / 登录失效 / 查询失败：李校学员按本地记录计算，并提示原因；其他平台不受影响。
+- 平台有、名单里没有的李校学员：提示姓名，不自动加入。
+
+### 3.5 文案与会议号
 
 - 会议通知：复用排课页原「抗遗忘通知」文案，会议号取该行平台的抗遗忘会议号（为空时沿用正课号）。
 - 无复习：复用抗遗忘页「今日无复习」文案。
@@ -62,10 +71,11 @@
 | `schedule.html` | 新增面板与样式；移入两个控件；原通知改用共用文案；挂载面板 |
 | `commonFunctions.js` | 抽出 `buildNoReviewReminderMessage()`，原按钮文案不变 |
 | `meeting-config.js` | 芝小忆正课 / 抗遗忘会议号 665-4141-3515 |
+| `netlify/functions/schedule-board.mjs` | `anti-forgetting-list` 不再强制要求学员名和日期（上游本就返回全部学员，筛选在前端） |
 
 存储（仅本浏览器）：`anti-forgetting-review-rules-v1`（规则字典）、`anti-forgetting-monitor-overrides-v1`（名单手动调整）。
 
-不改：抗遗忘页逻辑、排课/上课记录/工资存储结构、Netlify Function。
+不改：抗遗忘页逻辑、排课/上课记录/工资存储结构。
 
 后续：本版稳定后，移除抗遗忘页中重复的“今日无复习”相关功能（另开任务）。
 
@@ -73,5 +83,6 @@
 
 - `tests/test-anti-forgetting-daily-board.mjs`（`npm run test:daily-review-board`）：规则字典、输入解析、名单与手动调整、命中计算、排序统计、文案、页面结构。
 - `tests/test-meeting-config.js`：芝小忆会议号。
+- `tests/test-schedule-board.js`：抗遗忘列表接口不传学员 / 日期也可查询。
 - 回归：`npm run test:all`、`npm run test:quota`。
 - Preview：Chrome DevTools MCP 注入测试数据后验证面板、复制、规则与名单编辑。

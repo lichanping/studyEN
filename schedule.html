@@ -1156,6 +1156,10 @@
         .daily-review-table tr.daily-review-group-start td { border-top: 3px solid var(--line); }
         .daily-review-name { font-weight: 700; white-space: nowrap; }
         .daily-review-sources { color: var(--subtle); font-size: 13px; }
+        .daily-review-hit { display: inline-block; margin-right: 12px; white-space: nowrap; }
+        .daily-review-hit.uncounted .daily-review-hit-label { text-decoration: line-through; opacity: 0.7; }
+        .daily-review-tag.warn { background: var(--quota-warning-bg); color: var(--action-cancel-text); }
+        .daily-review-source.warn { color: var(--action-cancel-text); }
         .daily-review-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: 12px; font-weight: 600; background: var(--status-disabled-bg); color: var(--status-disabled-text); }
         .daily-review-tag.manual { background: var(--action-notice-bg); color: var(--action-notice-text); }
         .daily-review-platform { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); background: var(--chip); color: var(--pill-text); }
@@ -1262,6 +1266,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <button id="antiForgettingNotifyButton" class="important-primary-btn" type="button">抗遗忘通知</button>
         </div>
         <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
+        <div id="dailyReviewPlatformStatus" class="hint daily-review-source" hidden></div>
         <div id="dailyReviewRulesEditor" class="daily-review-editor" hidden></div>
         <div id="dailyReviewListEditor" class="daily-review-editor" hidden></div>
         <div id="dailyReviewTable"></div>
@@ -3485,7 +3490,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-1';
+    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-2';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);

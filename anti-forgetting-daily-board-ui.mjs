@@ -5,6 +5,8 @@ import {
     REVIEW_RULES_STORAGE_KEY,
     MONITOR_OVERRIDES_STORAGE_KEY,
     REVIEW_KIND_LABELS,
+    LXLL_PLATFORM_ID,
+    parseLxllAntiForgetList,
     resolveReviewRules,
     parseReviewOffsets,
     formatReviewOffsets,
@@ -16,11 +18,43 @@ import {
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261225-1';
+} from './anti-forgetting-daily-board.mjs?v=20261225-2';
 
 export { buildReviewNoticeMessage };
 
 const WEEKDAYS = '日一二三四五六';
+const SCHEDULE_BOARD_PROXY_URL = '/.netlify/functions/schedule-board';
+const LXLL_X_UA = 'ct=2&v=5.0.96';
+
+function isLoginExpired(status, body) {
+    const payload = body?.payload || body || {};
+    return [401, 403].includes(status) || [401, 403].includes(Number(body?.status))
+        || String(payload.code ?? '') === '3' || String(payload.errorCode ?? '') === 'TOKEN_INVALID';
+}
+
+export async function fetchLxllPlatformReviews({ date, storage, fetchImpl, normalizeName }) {
+    const token = String(storage.getItem('x-token-c') || '').trim();
+    if (!token) return { status: 'not-logged-in' };
+    try {
+        const response = await fetchImpl(SCHEDULE_BOARD_PROXY_URL, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json' },
+            body: JSON.stringify({
+                token,
+                userId: String(storage.getItem('x-user-id') || '').trim(),
+                xUa: LXLL_X_UA,
+                mode: 'anti-forgetting-list'
+            })
+        });
+        const body = await response.json().catch(() => null);
+        const byStudent = response.ok ? parseLxllAntiForgetList(body, { date, normalizeName }) : null;
+        if (byStudent) return { status: 'ok', byStudent };
+        if (isLoginExpired(response.status, body)) return { status: 'error', message: '登录已失效' };
+        return { status: 'error', message: response.ok ? '返回数据格式异常' : `接口异常（HTTP ${response.status}）` };
+    } catch (_) {
+        return { status: 'error', message: '网络异常' };
+    }
+}
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -56,13 +90,15 @@ export function mountDailyReviewBoard({
     copyText = window.copyTextToClipboard,
     showCopied = window.showCopiedContentToast,
     showToast = window.showToast,
-    today = () => formatLocalYmd(new Date())
+    today = () => formatLocalYmd(new Date()),
+    fetchImpl = window.fetch.bind(window)
 } = {}) {
     const board = document.getElementById('dailyReviewBoard');
     if (!board) return null;
 
     const summaryEl = document.getElementById('dailyReviewSummary');
     const sourceEl = document.getElementById('dailyReviewSourceText');
+    const platformStatusEl = document.getElementById('dailyReviewPlatformStatus');
     const tableEl = document.getElementById('dailyReviewTable');
     const rulesEditor = document.getElementById('dailyReviewRulesEditor');
     const listEditor = document.getElementById('dailyReviewListEditor');
@@ -70,6 +106,7 @@ export function mountDailyReviewBoard({
     const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
     const copiedState = new Map();
     let currentRows = [];
+    let lxllState = { date: '', result: null };
 
     const platformName = (platformId) => meetingConfig?.getPlatformDisplayName?.(platformId) || platformId;
 
@@ -118,6 +155,26 @@ export function mountDailyReviewBoard({
         sourceEl.textContent = `名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${summary.total} 人`;
     }
 
+    function renderPlatformStatus(rows, summary, result) {
+        const hasLxllRows = rows.some((row) => row.platform === LXLL_PLATFORM_ID);
+        platformStatusEl.hidden = !hasLxllRows || !result;
+        if (platformStatusEl.hidden) return;
+        const platformOnly = summary.platformOnlyStudents;
+        platformStatusEl.textContent = {
+            ok: `李校平台：已按平台已排核对，本地有但平台未排的不计入。${platformOnly.length ? ` 平台还有 ${platformOnly.length} 人不在名单：${platformOnly.join('、')}` : ''}`,
+            loading: '李校平台：查询中…（暂按本地记录）',
+            'not-logged-in': '李校平台：未登录，李校学员暂按本地记录。点上方「设置登录信息」后再点「刷新」。'
+        }[result.status] ?? `李校平台：查询失败（${result.message}），李校学员暂按本地记录，点「刷新」重试。`;
+        platformStatusEl.classList.toggle('warn', !['ok', 'loading'].includes(result.status));
+    }
+
+    function renderHit(hit) {
+        const label = `<span class="daily-review-hit-label">${escapeHtml(formatReviewHit(hit))}</span>`;
+        return hit.counted
+            ? `<span class="daily-review-hit">${label}</span>`
+            : `<span class="daily-review-hit uncounted">${label}<span class="daily-review-tag warn">平台未排</span></span>`;
+    }
+
     function renderNameCell(row) {
         return `${escapeHtml(row.name)}${row.stopped ? '<span class="daily-review-tag">停排</span>' : ''}${row.manual ? '<span class="daily-review-tag manual">手动</span>' : ''}`;
     }
@@ -150,7 +207,7 @@ export function mountDailyReviewBoard({
             const status = row.hasReview
                 ? `<span class="daily-review-status ok">有复习 · ${row.bookCount} 册</span>`
                 : '<span class="daily-review-status none">无复习</span>';
-            const sources = row.hits.length ? row.hits.map((hit) => escapeHtml(formatReviewHit(hit))).join('　') : '—';
+            const sources = row.hits.length ? row.hits.map(renderHit).join('') : '—';
             return `<tr${groupClass} data-key="${escapeHtml(row.key)}">
                 <td class="daily-review-name">${renderNameCell(row)}</td>
                 <td>${renderPlatformChip(row.platform)}</td>
@@ -224,8 +281,19 @@ export function mountDailyReviewBoard({
             <div class="daily-review-muted">已移出：${removed || '无'}</div>`;
     }
 
+    function loadLxllReviews(date) {
+        lxllState = { date, result: { status: 'loading' } };
+        render();
+        fetchLxllPlatformReviews({ date, storage, fetchImpl, normalizeName }).then((result) => {
+            if (lxllState.date !== date) return;
+            lxllState = { date, result };
+            render();
+        });
+    }
+
     function render() {
         const date = getTargetDate();
+        const lxllResult = lxllState.date === date ? lxllState.result : null;
         const { rows, summary } = buildDailyReview({
             entries: getEntries(),
             overrides: loadOverrides(),
@@ -233,12 +301,15 @@ export function mountDailyReviewBoard({
             date,
             getClassStats: loadClassStats,
             isExcluded,
-            normalizeName
+            normalizeName,
+            platformReviews: lxllResult ? { [LXLL_PLATFORM_ID]: lxllResult } : undefined
         });
         currentRows = rows;
         renderSummary(date, summary);
+        renderPlatformStatus(rows, summary, lxllResult);
         renderTable(rows, date);
         if (!listEditor.hidden) renderListEditor();
+        if (!lxllResult && rows.some((row) => row.platform === LXLL_PLATFORM_ID)) loadLxllReviews(date);
     }
 
     async function copyForRow(row, action) {
@@ -298,6 +369,7 @@ export function mountDailyReviewBoard({
         if (action === 'copy-notice' || action === 'copy-no-review') {
             if (row) copyForRow(row, action);
         } else if (action === 'dailyReviewRefreshButton') {
+            lxllState = { date: '', result: null };
             render();
             showToast?.('今日抗遗忘名单已刷新');
         } else if (action === 'dailyReviewRulesButton') {

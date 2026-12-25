@@ -4,7 +4,8 @@ export const PLATFORM_ORDER = Object.freeze(['lixiaolaila', 'baifendii', 'maisui
 export const PLACEHOLDER_PLATFORMS = Object.freeze(['maisuiyingyu', 'zhixiaoyi']);
 export const REVIEW_RULES_STORAGE_KEY = 'anti-forgetting-review-rules-v1';
 export const MONITOR_OVERRIDES_STORAGE_KEY = 'anti-forgetting-monitor-overrides-v1';
-export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
+export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课', platform: '平台' });
+export const LXLL_PLATFORM_ID = 'lixiaolaila';
 
 const DEFAULT_PLATFORM_ID = 'lixiaolaila';
 const LXLL_REGULAR_OFFSETS = Object.freeze([1, 2, 3, 6, 9, 12, 15, 17, 19, 21]);
@@ -140,6 +141,32 @@ export function restoreMonitoredStudent(overrides, student) {
     return next;
 }
 
+function formatLocalYmd(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function timestampToYmd(value) {
+    const date = new Date(Number(value));
+    return value !== null && value !== '' && Number.isFinite(date.getTime()) ? formatLocalYmd(date) : '';
+}
+
+// 李校「老师抗遗忘记录」接口：[{ time, students: [{ studentName, antiForgets: [{ trainTime }] }] }]
+export function parseLxllAntiForgetList(payload, { date, normalizeName = (name) => name }) {
+    const days = payload?.data;
+    if (!Array.isArray(days)) return null;
+    const byStudent = new Map();
+    days.filter((day) => timestampToYmd(day?.time) === date).forEach((day) => {
+        (Array.isArray(day.students) ? day.students : []).forEach((student) => {
+            const name = normalizeName(String(student?.studentName || '').trim());
+            const trainingDates = (Array.isArray(student?.antiForgets) ? student.antiForgets : [])
+                .map((item) => timestampToYmd(item?.trainTime)).filter(Boolean);
+            if (!name || trainingDates.length === 0) return;
+            byStudent.set(name, Array.from(new Set([...(byStudent.get(name) || []), ...trainingDates])).sort());
+        });
+    });
+    return byStudent;
+}
+
 function parseYmd(value) {
     const match = String(value || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
     if (!match) return null;
@@ -169,7 +196,28 @@ export function findReviewHits(classStats, { date, platformId, rules }) {
 }
 
 export function formatReviewHit(hit) {
-    return `${hit.trainingDate.slice(5)} ${REVIEW_KIND_LABELS[hit.kind]} 第${hit.order}次(+${hit.offset})`;
+    const order = hit.order > 0 ? ` 第${hit.order}次` : ' ';
+    return `${hit.trainingDate.slice(5)} ${REVIEW_KIND_LABELS[hit.kind]}${order}(+${hit.offset})`;
+}
+
+function buildPlatformHit(trainingDate, { date, rules }) {
+    const offset = Math.round((parseYmd(date).utc - parseYmd(trainingDate).utc) / DAY_MS);
+    const order = getReviewOffsets(rules, LXLL_PLATFORM_ID, 'regular').indexOf(offset) + 1;
+    return { trainingDate, kind: 'platform', offset, order };
+}
+
+// 平台已排为准：两边都有记 both，仅平台记 platform，仅本地记 local 且不计入册数。
+function mergeWithPlatform(localHits, platformDates, context) {
+    if (!platformDates) return localHits.map((hit) => ({ ...hit, source: 'local', counted: true }));
+    const platformSet = new Set(platformDates);
+    const localDates = new Set(localHits.map((hit) => hit.trainingDate));
+    return [
+        ...localHits.map((hit) => platformSet.has(hit.trainingDate)
+            ? { ...hit, source: 'both', counted: true }
+            : { ...hit, source: 'local', counted: false }),
+        ...platformDates.filter((day) => !localDates.has(day))
+            .map((day) => ({ ...buildPlatformHit(day, context), source: 'platform', counted: true }))
+    ].sort((left, right) => left.trainingDate.localeCompare(right.trainingDate));
 }
 
 function platformRank(platformId) {
@@ -177,23 +225,34 @@ function platformRank(platformId) {
     return index === -1 ? PLATFORM_ORDER.length : index;
 }
 
-export function buildDailyReview({ entries, overrides, rules, date, getClassStats, isExcluded, normalizeName = (name) => name }) {
+export function buildDailyReview({ entries, overrides, rules, date, getClassStats, isExcluded, normalizeName = (name) => name, platformReviews }) {
     const students = collectMonitoredStudents(entries, { overrides, isExcluded, normalizeName });
+    const lxllReviews = platformReviews?.[LXLL_PLATFORM_ID]?.status === 'ok' ? platformReviews[LXLL_PLATFORM_ID].byStudent : null;
     const rows = students.map((student) => {
-        const hits = findReviewHits(getClassStats(student.name, student.platform), { date, platformId: student.platform, rules });
-        return { ...student, hits, bookCount: hits.length, hasReview: hits.length > 0 };
+        const localHits = findReviewHits(getClassStats(student.name, student.platform), { date, platformId: student.platform, rules });
+        const platformDates = student.platform === LXLL_PLATFORM_ID && lxllReviews
+            ? lxllReviews.get(normalizeName(student.name)) || []
+            : null;
+        const hits = mergeWithPlatform(localHits, platformDates, { date, rules });
+        const bookCount = hits.filter((hit) => hit.counted).length;
+        return { ...student, hits, bookCount, hasReview: bookCount > 0 };
     }).sort((left, right) => platformRank(left.platform) - platformRank(right.platform)
         || Number(right.hasReview) - Number(left.hasReview)
         || left.name.localeCompare(right.name, 'zh-CN'));
 
     const reviewRows = rows.filter((row) => row.hasReview);
+    const monitoredLxllNames = new Set(rows.filter((row) => row.platform === LXLL_PLATFORM_ID).map((row) => normalizeName(row.name)));
+    const platformOnlyStudents = lxllReviews
+        ? Array.from(lxllReviews.keys()).filter((name) => !monitoredLxllNames.has(name) && !isExcluded?.(name))
+        : [];
     return {
         rows,
         summary: {
             total: rows.length,
             reviewStudents: reviewRows.length,
             books: reviewRows.reduce((sum, row) => sum + row.bookCount, 0),
-            noReviewStudents: rows.length - reviewRows.length
+            noReviewStudents: rows.length - reviewRows.length,
+            platformOnlyStudents
         }
     };
 }
