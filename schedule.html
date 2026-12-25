@@ -1159,6 +1159,9 @@
         .daily-review-hit { display: inline-block; margin-right: 12px; white-space: nowrap; }
         .daily-review-hit.uncounted .daily-review-hit-label { text-decoration: line-through; opacity: 0.7; }
         .daily-review-tag.warn { background: var(--quota-warning-bg); color: var(--action-cancel-text); }
+        .daily-review-tag.info { background: var(--action-notice-bg); color: var(--action-notice-text); }
+        .daily-review-material { display: inline-block; max-width: 8em; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--subtle); font-size: 12px; }
+        .daily-review-next { margin-left: 6px; color: var(--subtle); font-size: 12px; }
         .daily-review-source.warn { color: var(--action-cancel-text); }
         .daily-review-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: 12px; font-weight: 600; background: var(--status-disabled-bg); color: var(--status-disabled-text); }
         .daily-review-tag.manual { background: var(--action-notice-bg); color: var(--action-notice-text); }
@@ -3490,7 +3493,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-2';
+    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-3';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);

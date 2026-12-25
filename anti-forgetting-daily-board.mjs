@@ -4,7 +4,7 @@ export const PLATFORM_ORDER = Object.freeze(['lixiaolaila', 'baifendii', 'maisui
 export const PLACEHOLDER_PLATFORMS = Object.freeze(['maisuiyingyu', 'zhixiaoyi']);
 export const REVIEW_RULES_STORAGE_KEY = 'anti-forgetting-review-rules-v1';
 export const MONITOR_OVERRIDES_STORAGE_KEY = 'anti-forgetting-monitor-overrides-v1';
-export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课', platform: '平台' });
+export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
 export const LXLL_PLATFORM_ID = 'lixiaolaila';
 
 const DEFAULT_PLATFORM_ID = 'lixiaolaila';
@@ -150,21 +150,35 @@ function timestampToYmd(value) {
     return value !== null && value !== '' && Number.isFinite(date.getTime()) ? formatLocalYmd(date) : '';
 }
 
-// 李校「老师抗遗忘记录」接口：[{ time, students: [{ studentName, antiForgets: [{ trainTime }] }] }]
-export function parseLxllAntiForgetList(payload, { date, normalizeName = (name) => name }) {
+// 李校「老师抗遗忘记录」接口：[{ time, students: [{ studentName, antiForgets: [{ trainTime, materialName }] }] }]
+export function parseLxllAntiForgetList(payload, { normalizeName = (name) => name } = {}) {
     const days = payload?.data;
     if (!Array.isArray(days)) return null;
-    const byStudent = new Map();
-    days.filter((day) => timestampToYmd(day?.time) === date).forEach((day) => {
+    const schedule = new Map();
+    days.forEach((day) => {
+        const reviewDate = timestampToYmd(day?.time);
+        if (!reviewDate) return;
         (Array.isArray(day.students) ? day.students : []).forEach((student) => {
             const name = normalizeName(String(student?.studentName || '').trim());
-            const trainingDates = (Array.isArray(student?.antiForgets) ? student.antiForgets : [])
-                .map((item) => timestampToYmd(item?.trainTime)).filter(Boolean);
-            if (!name || trainingDates.length === 0) return;
-            byStudent.set(name, Array.from(new Set([...(byStudent.get(name) || []), ...trainingDates])).sort());
+            if (!name) return;
+            (Array.isArray(student.antiForgets) ? student.antiForgets : []).forEach((record) => {
+                const trainingDate = timestampToYmd(record?.trainTime);
+                if (!trainingDate) return;
+                const materialName = String(record?.materialName || '').trim();
+                const items = schedule.get(name) || [];
+                const existing = items.find((entry) => entry.reviewDate === reviewDate && entry.trainingDate === trainingDate);
+                if (!existing) {
+                    items.push({ reviewDate, trainingDate, materialName });
+                } else if (materialName && !existing.materialName.split('、').includes(materialName)) {
+                    existing.materialName = [existing.materialName, materialName].filter(Boolean).join('、');
+                }
+                schedule.set(name, items);
+            });
         });
     });
-    return byStudent;
+    schedule.forEach((items) => items.sort((left, right) => left.reviewDate.localeCompare(right.reviewDate)
+        || left.trainingDate.localeCompare(right.trainingDate)));
+    return schedule;
 }
 
 function parseYmd(value) {
@@ -174,50 +188,67 @@ function parseYmd(value) {
     return { ymd: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, utc: Date.UTC(year, month - 1, day) };
 }
 
+function byTrainingDate(left, right) {
+    return left.trainingDate.localeCompare(right.trainingDate);
+}
+
+// 本地上课记录：每个上课日期一条（同日多节记 1 次），只取指定平台。
+function collectLocalRecords(classStats, platform) {
+    const records = new Map();
+    Object.entries(classStats && typeof classStats === 'object' ? classStats : {}).forEach(([key, stats]) => {
+        if (!stats || typeof stats !== 'object') return;
+        const trainingDate = parseYmd(key.includes('_') ? stats.date : key);
+        if (!trainingDate || normalizePlatform(stats.platform) !== platform || records.has(trainingDate.ymd)) return;
+        records.set(trainingDate.ymd, { ...trainingDate, kind: String(stats.type || '').trim() === '体验课' ? 'trial' : 'regular' });
+    });
+    return records;
+}
+
+function buildHit(training, kind, { target, platform, rules }) {
+    const offset = Math.round((target.utc - training.utc) / DAY_MS);
+    const order = getReviewOffsets(rules, platform, kind || 'regular').indexOf(offset) + 1;
+    return { trainingDate: training.ymd, kind, offset, order };
+}
+
 export function findReviewHits(classStats, { date, platformId, rules }) {
     const target = parseYmd(date);
     if (!target) return [];
     const platform = normalizePlatform(platformId);
-    const hitsByDate = new Map();
-
-    Object.entries(classStats && typeof classStats === 'object' ? classStats : {}).forEach(([key, stats]) => {
-        if (!stats || typeof stats !== 'object') return;
-        const trainingDate = parseYmd(key.includes('_') ? stats.date : key);
-        if (!trainingDate || normalizePlatform(stats.platform) !== platform) return;
-        if (hitsByDate.has(trainingDate.ymd)) return;
-        const kind = String(stats.type || '').trim() === '体验课' ? 'trial' : 'regular';
-        const offsets = getReviewOffsets(rules, platform, kind);
-        const offset = Math.round((target.utc - trainingDate.utc) / DAY_MS);
-        const order = offsets.indexOf(offset) + 1;
-        if (order > 0) hitsByDate.set(trainingDate.ymd, { trainingDate: trainingDate.ymd, kind, offset, order });
-    });
-
-    return Array.from(hitsByDate.values()).sort((left, right) => left.trainingDate.localeCompare(right.trainingDate));
+    return Array.from(collectLocalRecords(classStats, platform).values())
+        .map((record) => buildHit(record, record.kind, { target, platform, rules }))
+        .filter((hit) => hit.order > 0)
+        .sort(byTrainingDate);
 }
 
 export function formatReviewHit(hit) {
-    const order = hit.order > 0 ? ` 第${hit.order}次` : ' ';
-    return `${hit.trainingDate.slice(5)} ${REVIEW_KIND_LABELS[hit.kind]}${order}(+${hit.offset})`;
+    const count = hit.order > 0 ? `第${hit.order}次(+${hit.offset})` : `(+${hit.offset})`;
+    return [hit.trainingDate.slice(5), REVIEW_KIND_LABELS[hit.kind], count].filter(Boolean).join(' ');
 }
 
-function buildPlatformHit(trainingDate, { date, rules }) {
-    const offset = Math.round((parseYmd(date).utc - parseYmd(trainingDate).utc) / DAY_MS);
-    const order = getReviewOffsets(rules, LXLL_PLATFORM_ID, 'regular').indexOf(offset) + 1;
-    return { trainingDate, kind: 'platform', offset, order };
-}
-
-// 平台已排为准：两边都有记 both，仅平台记 platform，仅本地记 local 且不计入册数。
-function mergeWithPlatform(localHits, platformDates, context) {
-    if (!platformDates) return localHits.map((hit) => ({ ...hit, source: 'local', counted: true }));
-    const platformSet = new Set(platformDates);
-    const localDates = new Set(localHits.map((hit) => hit.trainingDate));
+// 平台已排为准：两边都有记 both；仅平台记 platform（本地没有这节课记录为他人课，有则为平台加排）；
+// 仅本地记 local，不计入册数，并附平台之后排到的日期。
+function mergeWithPlatform({ localHits, localRecords, platformItems, context }) {
+    if (!platformItems) return localHits.map((hit) => ({ ...hit, source: 'local', counted: true }));
+    const todayItems = new Map(platformItems.filter((entry) => entry.reviewDate === context.target.ymd)
+        .map((entry) => [entry.trainingDate, entry]));
+    const localHitDates = new Set(localHits.map((hit) => hit.trainingDate));
+    const findNextPlatformDate = (trainingDate) => platformItems
+        .find((entry) => entry.trainingDate === trainingDate && entry.reviewDate > context.target.ymd)?.reviewDate || '';
     return [
-        ...localHits.map((hit) => platformSet.has(hit.trainingDate)
-            ? { ...hit, source: 'both', counted: true }
-            : { ...hit, source: 'local', counted: false }),
-        ...platformDates.filter((day) => !localDates.has(day))
-            .map((day) => ({ ...buildPlatformHit(day, context), source: 'platform', counted: true }))
-    ].sort((left, right) => left.trainingDate.localeCompare(right.trainingDate));
+        ...localHits.map((hit) => todayItems.has(hit.trainingDate)
+            ? { ...hit, source: 'both', counted: true, materialName: todayItems.get(hit.trainingDate).materialName }
+            : { ...hit, source: 'local', counted: false, nextPlatformDate: findNextPlatformDate(hit.trainingDate) }),
+        ...Array.from(todayItems.values()).filter((entry) => !localHitDates.has(entry.trainingDate)).map((entry) => {
+            const localRecord = localRecords.get(entry.trainingDate);
+            return {
+                ...buildHit(localRecord || parseYmd(entry.trainingDate), localRecord?.kind || null, context),
+                source: 'platform',
+                counted: true,
+                platformReason: localRecord ? 'extra' : 'other-teacher',
+                materialName: entry.materialName
+            };
+        })
+    ].sort(byTrainingDate);
 }
 
 function platformRank(platformId) {
@@ -227,13 +258,20 @@ function platformRank(platformId) {
 
 export function buildDailyReview({ entries, overrides, rules, date, getClassStats, isExcluded, normalizeName = (name) => name, platformReviews }) {
     const students = collectMonitoredStudents(entries, { overrides, isExcluded, normalizeName });
-    const lxllReviews = platformReviews?.[LXLL_PLATFORM_ID]?.status === 'ok' ? platformReviews[LXLL_PLATFORM_ID].byStudent : null;
+    const target = parseYmd(date);
+    const lxllSchedule = target && platformReviews?.[LXLL_PLATFORM_ID]?.status === 'ok'
+        ? platformReviews[LXLL_PLATFORM_ID].schedule
+        : null;
     const rows = students.map((student) => {
-        const localHits = findReviewHits(getClassStats(student.name, student.platform), { date, platformId: student.platform, rules });
-        const platformDates = student.platform === LXLL_PLATFORM_ID && lxllReviews
-            ? lxllReviews.get(normalizeName(student.name)) || []
-            : null;
-        const hits = mergeWithPlatform(localHits, platformDates, { date, rules });
+        const classStats = getClassStats(student.name, student.platform);
+        const localHits = findReviewHits(classStats, { date, platformId: student.platform, rules });
+        const usePlatform = student.platform === LXLL_PLATFORM_ID && lxllSchedule;
+        const hits = mergeWithPlatform({
+            localHits,
+            localRecords: usePlatform ? collectLocalRecords(classStats, student.platform) : null,
+            platformItems: usePlatform ? lxllSchedule.get(normalizeName(student.name)) || [] : null,
+            context: { target, platform: student.platform, rules }
+        });
         const bookCount = hits.filter((hit) => hit.counted).length;
         return { ...student, hits, bookCount, hasReview: bookCount > 0 };
     }).sort((left, right) => platformRank(left.platform) - platformRank(right.platform)
@@ -241,9 +279,15 @@ export function buildDailyReview({ entries, overrides, rules, date, getClassStat
         || left.name.localeCompare(right.name, 'zh-CN'));
 
     const reviewRows = rows.filter((row) => row.hasReview);
-    const monitoredLxllNames = new Set(rows.filter((row) => row.platform === LXLL_PLATFORM_ID).map((row) => normalizeName(row.name)));
-    const platformOnlyStudents = lxllReviews
-        ? Array.from(lxllReviews.keys()).filter((name) => !monitoredLxllNames.has(name) && !isExcluded?.(name))
+    const knownLxllNames = new Set([
+        ...rows.filter((row) => row.platform === LXLL_PLATFORM_ID).map((row) => normalizeName(row.name)),
+        ...normalizeOverrides(overrides).removed.filter((item) => item.platform === LXLL_PLATFORM_ID).map((item) => normalizeName(item.name))
+    ]);
+    const platformOnlyStudents = lxllSchedule
+        ? Array.from(lxllSchedule.entries())
+            .filter(([name, items]) => items.some((entry) => entry.reviewDate === target.ymd)
+                && !knownLxllNames.has(name) && !isExcluded?.(name))
+            .map(([name]) => name)
         : [];
     return {
         rows,
