@@ -1143,6 +1143,41 @@
         .sync-modal-footer .sync-modal-ok:hover {
             background: var(--primary-btn-hover-bg);
         }
+
+        .daily-review-panel { border: 2px solid var(--primary-btn-border); }
+        .daily-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .daily-review-head .appointment-title { margin: 0; }
+        .daily-review-summary { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+        .daily-review-pill-ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+        .daily-review-spacer { flex: 1; }
+        .daily-review-source { margin: 8px 0 0; }
+        .daily-review-table { margin-top: 10px; }
+        .daily-review-table td { vertical-align: middle; }
+        .daily-review-table tr.daily-review-group-start td { border-top: 3px solid var(--line); }
+        .daily-review-name { font-weight: 700; white-space: nowrap; }
+        .daily-review-sources { color: var(--subtle); font-size: 13px; }
+        .daily-review-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: 12px; font-weight: 600; background: var(--status-disabled-bg); color: var(--status-disabled-text); }
+        .daily-review-tag.manual { background: var(--action-notice-bg); color: var(--action-notice-text); }
+        .daily-review-platform { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); background: var(--chip); color: var(--pill-text); }
+        .daily-review-platform.platform-lixiaolaila { background: rgba(217, 160, 47, 0.18); border-color: rgba(217, 160, 47, 0.55); color: var(--primary-btn-text); }
+        .daily-review-platform.platform-baifendii { background: rgba(77, 124, 196, 0.16); border-color: rgba(77, 124, 196, 0.5); color: var(--course-text); }
+        .daily-review-platform.platform-maisuiyingyu { background: rgba(95, 145, 76, 0.18); border-color: rgba(95, 145, 76, 0.5); color: var(--status-ok-text); }
+        .daily-review-platform.platform-zhixiaoyi { background: rgba(140, 86, 160, 0.16); border-color: rgba(140, 86, 160, 0.5); color: var(--action-request-text); }
+        .daily-review-status { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+        .daily-review-status.ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+        .daily-review-status.none { background: var(--chip); color: var(--pill-text); }
+        .daily-review-status.warn { background: var(--quota-warning-bg); color: var(--action-cancel-text); }
+        .daily-review-copy { font-size: 13px; padding: 6px 10px; }
+        .daily-review-copy.done { color: var(--status-ok-text); border-color: var(--action-restore-border); background: var(--status-ok-bg); }
+        .daily-review-editor { margin-top: 12px; padding: 12px; border: 1px dashed var(--primary-btn-border); border-radius: 10px; background: var(--surface); }
+        .daily-review-editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .daily-review-muted { color: var(--subtle); font-size: 13px; }
+        .daily-review-rule-input { width: 260px; font-family: ui-monospace, Menlo, monospace; }
+        .daily-review-rule-input.short { width: 110px; }
+        .daily-review-rule-input.invalid { outline: 2px solid var(--quota-danger-text); }
+        .daily-review-danger { color: var(--quota-danger-text); border-color: var(--quota-danger-text); background: var(--quota-danger-bg); }
+        .daily-review-link { border: none; background: none; color: var(--action-notice-text); text-decoration: underline; cursor: pointer; padding: 0 4px; }
+        .daily-review-removed-item { margin-right: 12px; }
     </style>
 </head>
 <body>
@@ -1183,9 +1218,6 @@
                 <option value="maisuiyingyu">麦穗英语</option>
             </select>
             <button id="setupLxLoginButton" type="button">设置登录信息</button>
-            <button id="antiForgettingNotifyButton" class="important-primary-btn" type="button">抗遗忘通知</button>
-            <label for="antiForgettingStartTime">提醒时间：</label>
-            <input id="antiForgettingStartTime" type="datetime-local" step="60" value="">
         </div>
         <div class="hint" style="margin-top: 6px;">自动检查本排课表学员的 30/60 分钟课时与陪伴课余额。工资统计改为按已完成上课记录（API）计算，排课变化不会影响历史工资结果。</div>
         <div class="hint" style="margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
@@ -1209,6 +1241,26 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <h3 id="topAbnormalQuotaTitle" class="quota-group-title warn">异常学生（0）</h3>
             <div id="topAbnormalQuotaResults"></div>
         </div>
+    </section>
+
+    <section class="panel daily-review-panel" id="dailyReviewBoard">
+        <div class="daily-review-head">
+            <h2 class="appointment-title">今日抗遗忘</h2>
+            <span id="dailyReviewSummary" class="daily-review-summary"></span>
+            <span class="daily-review-spacer"></span>
+            <button id="dailyReviewRulesButton" type="button">复习规则</button>
+            <button id="dailyReviewEditListButton" type="button">编辑名单</button>
+            <button id="dailyReviewRefreshButton" type="button">刷新</button>
+        </div>
+        <div class="controls">
+            <label for="antiForgettingStartTime">提醒时间：</label>
+            <input id="antiForgettingStartTime" type="datetime-local" step="60" value="">
+            <button id="antiForgettingNotifyButton" class="important-primary-btn" type="button">抗遗忘通知</button>
+        </div>
+        <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
+        <div id="dailyReviewRulesEditor" class="daily-review-editor" hidden></div>
+        <div id="dailyReviewListEditor" class="daily-review-editor" hidden></div>
+        <div id="dailyReviewTable"></div>
     </section>
 
     <section class="panel">
@@ -3429,6 +3481,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
+    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-1';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
@@ -4650,12 +4703,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     }
 
     function buildAntiForgettingNoticeMessage(clock) {
-        return "【抗遗忘温馨提醒-" + clock + "】\n" +
-            "👍 " + (window.APP_MEETING_CONFIG?.getCurrentAntiForgettingTencentMeetingTag?.() || window.APP_MEETING_CONFIG.antiForgettingTencentMeetingTag || window.APP_MEETING_CONFIG?.getCurrentTencentMeetingTag?.() || window.APP_MEETING_CONFIG.tencentMeetingTag) + "\n" +
-            "⏰ 请准时参加会议，如有特殊情况无法参加，请提前告知！\n" +
-            "🔔 若未按约定时间参加复习，请自主复习并打卡至学习群📱\n" +
-            "🔒 仅在当天有收到提醒通知才需入会。\n" +
-            "📢 请在抗遗忘时及时反馈是否需要取消下次安排的正课，以便妥善安排教学计划，老师为你骄傲🌹";
+        return buildReviewNoticeMessage(clock, window.APP_MEETING_CONFIG?.getCurrentAntiForgettingTencentMeetingTag?.() || window.APP_MEETING_CONFIG.antiForgettingTencentMeetingTag || window.APP_MEETING_CONFIG?.getCurrentTencentMeetingTag?.() || window.APP_MEETING_CONFIG.tencentMeetingTag);
     }
 
     const antiForgettingNotifyButton = document.getElementById("antiForgettingNotifyButton");
@@ -4691,6 +4739,15 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             antiForgettingStartTimeInput.value = clockToDateTimeLocalValue(startDate, nextClock);
         }
         window.showToast?.("下一条提醒时间已自动 +5 分钟（" + nextClock + "）");
+    });
+
+    mountDailyReviewBoard({
+        isExcluded: (name) => commonFunctions.filterLegacyStudents([name]).length === 0,
+        buildNoReviewMessage: commonFunctions.buildNoReviewReminderMessage,
+        copyText: window.copyTextToClipboard,
+        showCopied: window.showCopiedContentToast,
+        showToast: window.showToast,
+        today: getTodayYmd
     });
 </script>
 </body>
