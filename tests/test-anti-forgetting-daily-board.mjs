@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+
+const source = (filename) => fs.readFileSync(new URL(`../${filename}`, import.meta.url), 'utf8');
+const board = await import('../anti-forgetting-daily-board.mjs');
+
+const LX = [1, 2, 3, 6, 9, 12, 15, 17, 19, 21];
+const BFD = [1, 2, 3, 5, 7, 9, 12, 14, 17, 21];
+const ALIAS = { 小明哥: '小明' };
+const normalizeName = (name) => ALIAS[String(name || '').trim()] || String(name || '').trim();
+
+test('复习规则：百分缔正课用自己的天数，其他平台和未知平台按李校，体验课默认 1/2/3', () => {
+    const rules = board.resolveReviewRules(null);
+    assert.deepEqual(board.getReviewOffsets(rules, 'lixiaolaila', 'regular'), LX);
+    assert.deepEqual(board.getReviewOffsets(rules, 'baifendii', 'regular'), BFD);
+    assert.deepEqual(board.getReviewOffsets(rules, 'maisuiyingyu', 'regular'), LX);
+    assert.deepEqual(board.getReviewOffsets(rules, 'zhixiaoyi', 'regular'), LX);
+    assert.deepEqual(board.getReviewOffsets(rules, 'new-platform', 'regular'), LX);
+    for (const platform of board.PLATFORM_ORDER) {
+        assert.deepEqual(board.getReviewOffsets(rules, platform, 'trial'), [1, 2, 3]);
+    }
+});
+
+test('复习规则：保存的字典覆盖默认值，缺失或非法的格子回退默认', () => {
+    const rules = board.resolveReviewRules({
+        baifendii: { trial: [1, 4] },
+        maisuiyingyu: { regular: 'bad', trial: [2] },
+        zhixiaoyi: 'bad'
+    });
+    assert.deepEqual(rules.baifendii, { regular: BFD, trial: [1, 4] });
+    assert.deepEqual(rules.maisuiyingyu, { regular: LX, trial: [2] });
+    assert.deepEqual(rules.zhixiaoyi, { regular: LX, trial: [1, 2, 3] });
+});
+
+test('复习天数输入：支持中英文逗号和空格，去重排序；空白表示不复习；非法输入报错', () => {
+    assert.deepEqual(board.parseReviewOffsets('3, 1，6 ,3'), { offsets: [1, 3, 6], error: '' });
+    assert.deepEqual(board.parseReviewOffsets('  '), { offsets: [], error: '' });
+    assert.ok(board.parseReviewOffsets('1,a').error);
+    assert.ok(board.parseReviewOffsets('0,2').error);
+    assert.ok(board.parseReviewOffsets('1.5').error);
+    assert.equal(board.formatReviewOffsets([1, 2, 3]), '1,2,3');
+});
+
+test('监测名单：全平台全课型，正常+停排，排除隐藏学生，同名同平台合并，手动调整生效', () => {
+    const entries = [
+        { student: '小明', platform: 'lixiaolaila', course: '单词', disabled: false },
+        { student: '小明哥', platform: 'lixiaolaila', course: '阅读', disabled: true },
+        { student: '小红', platform: 'baifendii', course: '单词', disabled: false },
+        { student: '小美', platform: 'baifendii', course: '单词', disabled: true },
+        { student: '小林', platform: 'maisuiyingyu', course: '体验', disabled: false },
+        { student: '小周', platform: 'zhixiaoyi', course: '阅读', disabled: false },
+        { student: '小旧', platform: 'lixiaolaila', course: '单词', disabled: true },
+        { student: '小吴', platform: 'lixiaolaila', course: '单词', disabled: false },
+        { student: '小默', course: '单词' }
+    ];
+    const students = board.collectMonitoredStudents(entries, {
+        normalizeName,
+        isExcluded: (name) => name === '小旧',
+        overrides: {
+            removed: [{ name: '小吴', platform: 'lixiaolaila' }],
+            added: [{ name: '小王', platform: 'baifendii' }, { name: '小红', platform: 'baifendii' }]
+        }
+    });
+    const simplified = students.map(({ name, platform, stopped, manual }) => [name, platform, stopped, manual]);
+    assert.deepEqual(simplified, [
+        ['小明', 'lixiaolaila', false, false],
+        ['小红', 'baifendii', false, false],
+        ['小美', 'baifendii', true, false],
+        ['小林', 'maisuiyingyu', false, false],
+        ['小周', 'zhixiaoyi', false, false],
+        ['小默', 'lixiaolaila', false, false],
+        ['小王', 'baifendii', false, true]
+    ]);
+});
+
+test('名单手动调整：移出自动学员记入已移出；移出手动学员直接删除；恢复与再次添加互相抵消', () => {
+    let overrides = board.removeMonitoredStudent({}, { name: '小吴', platform: 'lixiaolaila', manual: false });
+    assert.deepEqual(overrides, { added: [], removed: [{ name: '小吴', platform: 'lixiaolaila' }] });
+    overrides = board.addManualStudent(overrides, { name: '小王', platform: 'baifendii' });
+    overrides = board.removeMonitoredStudent(overrides, { name: '小王', platform: 'baifendii', manual: true });
+    assert.deepEqual(overrides.added, []);
+    overrides = board.addManualStudent(overrides, { name: '小吴', platform: 'lixiaolaila' });
+    assert.deepEqual(overrides, { added: [], removed: [] });
+    overrides = board.removeMonitoredStudent(overrides, { name: '小吴', platform: 'lixiaolaila', manual: false });
+    overrides = board.restoreMonitoredStudent(overrides, { name: '小吴', platform: 'lixiaolaila' });
+    assert.deepEqual(overrides.removed, []);
+});
+
+test('命中计算：按记录平台和课型查规则，阅读算正课，体验课单独 3 次，其他平台记录不计', () => {
+    const rules = board.resolveReviewRules(null);
+    const lxStats = {
+        '2026-12-09': { platform: 'lixiaolaila', type: '词汇课' },
+        '2026-12-18': { platform: 'lixiaolaila', type: '阅读完型语法课' },
+        '2026-12-21': { type: '词汇课' },
+        '2026-12-17': { platform: 'baifendii', type: '词汇课' },
+        '2026-12-20': { platform: 'lixiaolaila', type: '体验课' },
+        '2026-12-10_old': { platform: 'lixiaolaila', type: '词汇课', date: '2026-12-12' },
+        bad: { platform: 'lixiaolaila', type: '词汇课' }
+    };
+    const lxHits = board.findReviewHits(lxStats, { date: '2026-12-24', platformId: 'lixiaolaila', rules });
+    assert.deepEqual(lxHits.map((hit) => board.formatReviewHit(hit)), [
+        '12-09 正课 第7次(+15)',
+        '12-12 正课 第6次(+12)',
+        '12-18 正课 第4次(+6)',
+        '12-21 正课 第3次(+3)'
+    ]);
+
+    const bfdStats = {
+        '2026-12-17': { platform: 'baifendii', type: '词汇课', duration: 2 },
+        '2026-12-22': { platform: 'baifendii', type: '体验课' },
+        '2026-12-21': { platform: 'baifendii', type: '体验课' }
+    };
+    const bfdHits = board.findReviewHits(bfdStats, { date: '2026-12-24', platformId: 'baifendii', rules });
+    assert.deepEqual(bfdHits.map((hit) => board.formatReviewHit(hit)), [
+        '12-17 正课 第5次(+7)',
+        '12-21 体验课 第3次(+3)',
+        '12-22 体验课 第2次(+2)'
+    ]);
+
+    const customRules = board.resolveReviewRules({ baifendii: { trial: [] } });
+    assert.equal(board.findReviewHits(bfdStats, { date: '2026-12-24', platformId: 'baifendii', rules: customRules }).length, 1);
+});
+
+test('今日名单：按平台分组排序，组内有复习在前；册数=命中的上课日期数；统计人数和总册数', () => {
+    const entries = [
+        { student: '小周', platform: 'zhixiaoyi', course: '阅读' },
+        { student: '小刚', platform: 'baifendii', course: '单词' },
+        { student: '小李', platform: 'lixiaolaila', course: '单词' },
+        { student: '小红', platform: 'baifendii', course: '单词' },
+        { student: '小明', platform: 'lixiaolaila', course: '单词' },
+        { student: '小林', platform: 'maisuiyingyu', course: '体验' }
+    ];
+    const statsByKey = {
+        '小明|lixiaolaila': { '2026-12-21': { platform: 'lixiaolaila', type: '词汇课' }, '2026-12-18': { platform: 'lixiaolaila', type: '词汇课' } },
+        '小红|baifendii': { '2026-12-22': { platform: 'baifendii', type: '词汇课' } },
+        '小林|maisuiyingyu': { '2026-12-22': { platform: 'maisuiyingyu', type: '体验课' } },
+        '小周|zhixiaoyi': { '2026-12-21': { platform: 'zhixiaoyi', type: '阅读完型语法课' } }
+    };
+    const calls = [];
+    const { rows, summary } = board.buildDailyReview({
+        entries,
+        date: '2026-12-24',
+        rules: board.resolveReviewRules(null),
+        normalizeName,
+        getClassStats: (name, platform) => {
+            calls.push(`${name}|${platform}`);
+            return statsByKey[`${name}|${platform}`] || {};
+        }
+    });
+    assert.deepEqual(rows.map((row) => [row.name, row.platform, row.bookCount]), [
+        ['小明', 'lixiaolaila', 2],
+        ['小李', 'lixiaolaila', 0],
+        ['小红', 'baifendii', 1],
+        ['小刚', 'baifendii', 0],
+        ['小林', 'maisuiyingyu', 1],
+        ['小周', 'zhixiaoyi', 1]
+    ]);
+    assert.ok(calls.includes('小周|zhixiaoyi'));
+    assert.deepEqual(summary, { total: 6, reviewStudents: 4, books: 5, noReviewStudents: 2, platformOnlyStudents: [] });
+});
+
+test('会议通知文案：复用排课页抗遗忘通知内容，会议号由调用方按平台传入', () => {
+    const message = board.buildReviewNoticeMessage('19:30', '#腾讯会议：684-1587-8369');
+    assert.equal(message, '【抗遗忘温馨提醒-19:30】\n' +
+        '👍 #腾讯会议：684-1587-8369\n' +
+        '⏰ 请准时参加会议，如有特殊情况无法参加，请提前告知！\n' +
+        '🔔 若未按约定时间参加复习，请自主复习并打卡至学习群📱\n' +
+        '🔒 仅在当天有收到提醒通知才需入会。\n' +
+        '📢 请在抗遗忘时及时反馈是否需要取消下次安排的正课，以便妥善安排教学计划，老师为你骄傲🌹');
+    assert.equal(board.addMinutesToClock('23:58', 5), '00:03');
+});
+
+test('无复习文案：抽成共用函数，原「今日无复习」按钮与新面板文案一致', () => {
+    const common = source('commonFunctions.js');
+    const fn = common.match(/export (function buildNoReviewReminderMessage\(\) \{[\s\S]*?\n\})/);
+    assert.ok(fn, 'commonFunctions.js 应导出 buildNoReviewReminderMessage');
+    const build = new Function(`${fn[1]}; return buildNoReviewReminderMessage;`)();
+    assert.equal(build(), '尊敬的家长，您好！\n\n今天咱们没有特定的抗遗忘学习安排，正好利用这段时间把之前学过的内容拿出来复习复习，加深印象～ 🌟');
+    const handler = common.match(/export function handleReviewLateReminderClick\(\) \{[\s\S]*?\n\}/)[0];
+    assert.ok(handler.includes('buildNoReviewReminderMessage()'));
+});
+
+test('排课页：新增今日抗遗忘面板，提醒时间和抗遗忘通知移入面板，原课时面板控件保留', () => {
+    const html = source('schedule.html');
+    const panelStart = html.indexOf('id="dailyReviewBoard"');
+    assert.ok(panelStart > 0, '应有 #dailyReviewBoard 面板');
+    const panelEnd = html.indexOf('</section>', panelStart);
+    const panel = html.slice(panelStart, panelEnd);
+    for (const id of ['antiForgettingStartTime', 'antiForgettingNotifyButton', 'dailyReviewRulesButton',
+        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewPlatformStatus', 'dailyReviewTable']) {
+        assert.ok(panel.includes(`id="${id}"`), `面板内应包含 #${id}`);
+    }
+    const quotaStart = html.indexOf('课时余额检查');
+    const quotaPanel = html.slice(quotaStart, html.indexOf('</section>', quotaStart));
+    assert.ok(!quotaPanel.includes('antiForgettingNotifyButton'), '抗遗忘通知不应再留在课时余额检查面板');
+    for (const id of ['salaryPeriodType', 'generateScheduleSalaryButton', 'viewTotalHoursButton', 'platformSelect', 'setupLxLoginButton']) {
+        assert.ok(quotaPanel.includes(`id="${id}"`), `课时余额检查面板应保留 #${id}`);
+    }
+    assert.ok(panelStart > html.indexOf('课时余额检查'), '今日抗遗忘面板应位于课时余额检查下方');
+    assert.match(html, /import \{[^}]*mountDailyReviewBoard[^}]*\} from '\.\/anti-forgetting-daily-board-ui\.mjs\?v=[\w-]+'/);
+    assert.match(html, /buildReviewNoticeMessage\(clock,/, '原抗遗忘通知应复用同一份文案');
+});
+
+const ts = (year, month, day) => new Date(year, month - 1, day).getTime();
+const lxllPayload = {
+    data: [
+        { time: ts(2026, 12, 24), students: [{ studentName: '何浩然', antiForgets: [{ trainTime: ts(2026, 12, 23) }] }] },
+        {
+            time: ts(2026, 12, 25),
+            students: [
+                { studentName: '何浩然', antiForgets: [{ trainTime: ts(2026, 12, 19) }, { trainTime: ts(2026, 12, 10), materialName: 'A' }, { trainTime: ts(2026, 12, 10), materialName: 'B' }] },
+                { studentName: '小明哥', antiForgets: [{ trainTime: ts(2026, 12, 22) }] },
+                { studentName: '空学员', antiForgets: [] }
+            ]
+        }
+    ]
+};
+
+const item = (reviewDate, trainingDate, materialName = '') => ({ reviewDate, trainingDate, materialName });
+const parsedPayload = {
+    何浩然: [item('2026-12-24', '2026-12-23'), item('2026-12-25', '2026-12-10', 'A、B'), item('2026-12-25', '2026-12-19')],
+    小明: [item('2026-12-25', '2026-12-22')]
+};
+
+test('李校平台数据：按学员（含别名）整理全部排期，同日同课合并教材名；结构不对返回 null', () => {
+    assert.deepEqual(Object.fromEntries(board.parseLxllAntiForgetList(lxllPayload, { normalizeName })), parsedPayload);
+    assert.equal(board.parseLxllAntiForgetList({ data: [] }, { normalizeName }).size, 0);
+    assert.equal(board.parseLxllAntiForgetList({ data: { list: [] } }, { normalizeName }), null);
+    assert.equal(board.parseLxllAntiForgetList(null, { normalizeName }), null);
+});
+
+const mixedEntries = [
+    { student: '何浩然', platform: 'lixiaolaila', course: '单词' },
+    { student: '胡贝妮', platform: 'lixiaolaila', course: '阅读' },
+    { student: '小明', platform: 'lixiaolaila', course: '单词' },
+    { student: '杨开迪', platform: 'baifendii', course: '单词' }
+];
+const mixedStats = {
+    '何浩然|lixiaolaila': { '2026-12-20': { platform: 'lixiaolaila', type: '词汇课' } },
+    '胡贝妮|lixiaolaila': Object.fromEntries(['2026-12-06', '2026-12-13', '2026-12-19'].map((day) => [day, { platform: 'lixiaolaila', type: '阅读完型语法课' }])),
+    '小明|lixiaolaila': { '2026-12-22': { platform: 'lixiaolaila', type: '词汇课' } },
+    '杨开迪|baifendii': { '2026-12-20': { platform: 'baifendii', type: '词汇课' } }
+};
+const describeRows = (rows) => rows.map((row) => [row.name, row.bookCount, row.hits.map((hit) => [
+    board.formatReviewHit(hit), hit.source, hit.counted, hit.platformReason || '', hit.materialName || '', hit.nextPlatformDate || ''
+].join('|'))]);
+const buildMixed = (platformReviews, overrides) => board.buildDailyReview({
+    entries: mixedEntries,
+    overrides,
+    date: '2026-12-25',
+    rules: board.resolveReviewRules(null),
+    normalizeName,
+    getClassStats: (name, platform) => mixedStats[`${name}|${platform}`] || {},
+    platformReviews
+});
+
+test('李校已登录：以平台为准；平台独有分他人课/平台加排并带教材名；本地独有不计入并提示平台下次；其他平台不受影响', () => {
+    const schedule = new Map([
+        ['何浩然', [item('2026-12-25', '2026-12-10', '小学考纲词库（新版）'), item('2026-12-25', '2026-12-20')]],
+        ['小明', [item('2026-12-25', '2026-12-22', 'K1')]],
+        ['胡贝妮', [item('2026-12-27', '2026-12-19')]],
+        ['平台外', [item('2026-12-25', '2026-12-24')]],
+        ['已移出', [item('2026-12-25', '2026-12-23')]],
+        ['明天外', [item('2026-12-26', '2026-12-24')]]
+    ]);
+    const { rows, summary } = buildMixed(
+        { lixiaolaila: { status: 'ok', schedule } },
+        { removed: [{ name: '已移出', platform: 'lixiaolaila' }] }
+    );
+    assert.deepEqual(describeRows(rows), [
+        ['何浩然', 2, ['12-10 第7次(+15)|platform|true|other-teacher|小学考纲词库（新版）|', '12-20 正课 (+5)|platform|true|extra||']],
+        ['小明', 1, ['12-22 正课 第3次(+3)|both|true||K1|']],
+        ['胡贝妮', 0, ['12-06 正课 第9次(+19)|local|false|||', '12-13 正课 第6次(+12)|local|false|||', '12-19 正课 第4次(+6)|local|false|||2026-12-27']],
+        ['杨开迪', 1, ['12-20 正课 第4次(+5)|local|true|||']]
+    ]);
+    assert.deepEqual(summary, { total: 4, reviewStudents: 3, books: 4, noReviewStudents: 1, platformOnlyStudents: ['平台外'] });
+});
+
+test('李校未登录或查询失败：李校学员按本地记录计算，与原逻辑一致', () => {
+    for (const platformReviews of [undefined, { lixiaolaila: { status: 'not-logged-in' } }, { lixiaolaila: { status: 'error', message: 'x' } }]) {
+        const { rows, summary } = buildMixed(platformReviews);
+        assert.deepEqual(rows.map((row) => [row.name, row.bookCount]), [['胡贝妮', 3], ['小明', 1], ['何浩然', 0], ['杨开迪', 1]]);
+        assert.ok(rows.every((row) => row.hits.every((hit) => hit.source === 'local' && hit.counted)));
+        assert.deepEqual(summary.platformOnlyStudents, []);
+    }
+});
+
+test('拉取李校平台：无 token 不发请求；成功解析；登录失效、接口失败、结构异常都返回错误状态', async () => {
+    const { fetchLxllPlatformReviews } = await import('../anti-forgetting-daily-board-ui.mjs');
+    const storage = (token) => ({ getItem: (key) => ({ 'x-token-c': token, 'x-user-id': 'u1' })[key] ?? null });
+    const calls = [];
+    const respond = (status, body) => async (url, init) => {
+        calls.push([url, JSON.parse(init.body)]);
+        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    };
+    const load = (token, fetchImpl) => fetchLxllPlatformReviews({ storage: storage(token), fetchImpl, normalizeName });
+
+    assert.deepEqual(await load('', respond(200, lxllPayload)), { status: 'not-logged-in' });
+    assert.equal(calls.length, 0);
+
+    const ok = await load('t1', respond(200, lxllPayload));
+    assert.equal(ok.status, 'ok');
+    assert.deepEqual(Object.fromEntries(ok.schedule), parsedPayload);
+    assert.deepEqual(calls[0], ['/.netlify/functions/schedule-board', { token: 't1', userId: 'u1', xUa: 'ct=2&v=5.0.96', mode: 'anti-forgetting-list' }]);
+
+    assert.deepEqual(await load('t1', respond(502, { status: 401 })), { status: 'error', message: '登录已失效' });
+    assert.deepEqual(await load('t1', respond(500, {})), { status: 'error', message: '接口异常（HTTP 500）' });
+    assert.deepEqual(await load('t1', respond(200, { data: { x: 1 } })), { status: 'error', message: '返回数据格式异常' });
+    assert.deepEqual(await load('t1', async () => { throw new Error('offline'); }), { status: 'error', message: '网络异常' });
+});

@@ -1,0 +1,419 @@
+import {
+    PLATFORM_ORDER,
+    PLACEHOLDER_PLATFORMS,
+    DEFAULT_REVIEW_RULES,
+    REVIEW_RULES_STORAGE_KEY,
+    MONITOR_OVERRIDES_STORAGE_KEY,
+    REVIEW_KIND_LABELS,
+    LXLL_PLATFORM_ID,
+    parseLxllAntiForgetList,
+    resolveReviewRules,
+    parseReviewOffsets,
+    formatReviewOffsets,
+    normalizeOverrides,
+    addManualStudent,
+    removeMonitoredStudent,
+    restoreMonitoredStudent,
+    buildDailyReview,
+    formatReviewHit,
+    buildReviewNoticeMessage,
+    addMinutesToClock
+} from './anti-forgetting-daily-board.mjs?v=20261225-3';
+
+export { buildReviewNoticeMessage };
+
+const WEEKDAYS = '日一二三四五六';
+const SCHEDULE_BOARD_PROXY_URL = '/.netlify/functions/schedule-board';
+const LXLL_X_UA = 'ct=2&v=5.0.96';
+
+function isLoginExpired(status, body) {
+    const payload = body?.payload || body || {};
+    return [401, 403].includes(status) || [401, 403].includes(Number(body?.status))
+        || String(payload.code ?? '') === '3' || String(payload.errorCode ?? '') === 'TOKEN_INVALID';
+}
+
+export async function fetchLxllPlatformReviews({ storage, fetchImpl, normalizeName }) {
+    const token = String(storage.getItem('x-token-c') || '').trim();
+    if (!token) return { status: 'not-logged-in' };
+    try {
+        const response = await fetchImpl(SCHEDULE_BOARD_PROXY_URL, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json' },
+            body: JSON.stringify({
+                token,
+                userId: String(storage.getItem('x-user-id') || '').trim(),
+                xUa: LXLL_X_UA,
+                mode: 'anti-forgetting-list'
+            })
+        });
+        const body = await response.json().catch(() => null);
+        const schedule = response.ok ? parseLxllAntiForgetList(body, { normalizeName }) : null;
+        if (schedule) return { status: 'ok', schedule };
+        if (isLoginExpired(response.status, body)) return { status: 'error', message: '登录已失效' };
+        return { status: 'error', message: response.ok ? '返回数据格式异常' : `接口异常（HTTP ${response.status}）` };
+    } catch (_) {
+        return { status: 'error', message: '网络异常' };
+    }
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
+
+function formatLocalYmd(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function readJson(storage, key) {
+    try {
+        const raw = storage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function sameOffsets(left, right) {
+    return formatReviewOffsets(left) === formatReviewOffsets(right);
+}
+
+export function mountDailyReviewBoard({
+    document = window.document,
+    storage = window.localStorage,
+    meetingConfig = window.APP_MEETING_CONFIG,
+    getEntries = () => window.getConfig?.()?.entries || [],
+    isExcluded = () => false,
+    aliasApi = window.StudentNameAlias,
+    buildNoReviewMessage,
+    copyText = window.copyTextToClipboard,
+    showCopied = window.showCopiedContentToast,
+    showToast = window.showToast,
+    today = () => formatLocalYmd(new Date()),
+    fetchImpl = window.fetch.bind(window)
+} = {}) {
+    const board = document.getElementById('dailyReviewBoard');
+    if (!board) return null;
+
+    const summaryEl = document.getElementById('dailyReviewSummary');
+    const sourceEl = document.getElementById('dailyReviewSourceText');
+    const platformStatusEl = document.getElementById('dailyReviewPlatformStatus');
+    const tableEl = document.getElementById('dailyReviewTable');
+    const rulesEditor = document.getElementById('dailyReviewRulesEditor');
+    const listEditor = document.getElementById('dailyReviewListEditor');
+    const reminderInput = document.getElementById('antiForgettingStartTime');
+    const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
+    const copiedState = new Map();
+    let currentRows = [];
+    let lxllResult = null;
+
+    const platformName = (platformId) => meetingConfig?.getPlatformDisplayName?.(platformId) || platformId;
+
+    function getTargetDate() {
+        const value = String(reminderInput?.value || '').trim();
+        return /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : today();
+    }
+
+    function getReminderClock() {
+        const match = String(reminderInput?.value || '').trim().match(/T(\d{2}):(\d{2})$/);
+        if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return '';
+        return `${match[1]}:${match[2]}`;
+    }
+
+    function loadRules() {
+        return resolveReviewRules(readJson(storage, REVIEW_RULES_STORAGE_KEY));
+    }
+
+    function loadOverrides() {
+        return normalizeOverrides(readJson(storage, MONITOR_OVERRIDES_STORAGE_KEY));
+    }
+
+    function saveOverrides(overrides) {
+        storage.setItem(MONITOR_OVERRIDES_STORAGE_KEY, JSON.stringify(normalizeOverrides(overrides)));
+    }
+
+    function loadClassStats(name, platform) {
+        const canonical = normalizeName(name);
+        const aliases = Object.keys(aliasApi?.STUDENT_NAME_ALIAS || {}).filter((alias) => normalizeName(alias) === canonical);
+        const merged = {};
+        new Set([name, canonical, ...aliases]).forEach((candidate) => {
+            const key = meetingConfig.studentDataKey(`${candidate}_classStatistics`, platform);
+            const stats = readJson(storage, key);
+            if (stats && typeof stats === 'object') Object.assign(merged, stats);
+        });
+        return merged;
+    }
+
+    function renderSummary(date, summary) {
+        const [year, month, day] = date.split('-').map(Number);
+        const weekday = WEEKDAYS.charAt(new Date(year, month - 1, day).getDay());
+        summaryEl.innerHTML = `
+            <span class="pill">${date.slice(5)} 周${weekday}</span>
+            <span class="pill daily-review-pill-ok">有复习 ${summary.reviewStudents} 人 · 共 ${summary.books} 册</span>
+            <span class="pill">无复习 ${summary.noReviewStudents} 人</span>`;
+        sourceEl.textContent = `名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${summary.total} 人`;
+    }
+
+    function renderPlatformStatus(rows, summary, result) {
+        const hasLxllRows = rows.some((row) => row.platform === LXLL_PLATFORM_ID);
+        platformStatusEl.hidden = !hasLxllRows || !result;
+        if (platformStatusEl.hidden) return;
+        const platformOnly = summary.platformOnlyStudents.map((name) => `<button type="button" class="daily-review-link" data-action="platform-add" data-name="${escapeHtml(name)}">＋${escapeHtml(name)}</button>`).join('');
+        platformStatusEl.innerHTML = {
+            ok: `李校平台：已按平台已排核对，本地有但平台未排的不计入。${platformOnly ? ` 平台还有 ${summary.platformOnlyStudents.length} 人不在名单，点击加入：${platformOnly}` : ''}`,
+            loading: '李校平台：查询中…（暂按本地记录）',
+            'not-logged-in': '李校平台：未登录，李校学员暂按本地记录。点上方「设置登录信息」后再点「刷新」。'
+        }[result.status] ?? `李校平台：查询失败（${escapeHtml(result.message)}），李校学员暂按本地记录，点「刷新」重试。`;
+        platformStatusEl.classList.toggle('warn', !['ok', 'loading'].includes(result.status));
+    }
+
+    const PLATFORM_REASON_TAGS = { 'other-teacher': '他人课', extra: '平台加排' };
+
+    function renderHit(hit) {
+        const label = `<span class="daily-review-hit-label">${escapeHtml(formatReviewHit(hit))}</span>`;
+        const material = hit.materialName
+            ? `<span class="daily-review-material" title="${escapeHtml(hit.materialName)}">${escapeHtml(hit.materialName)}</span>`
+            : '';
+        if (!hit.counted) {
+            const next = hit.nextPlatformDate ? `<span class="daily-review-next">平台下次 ${hit.nextPlatformDate.slice(5)}</span>` : '';
+            return `<span class="daily-review-hit uncounted">${label}<span class="daily-review-tag warn">平台未排</span>${next}</span>`;
+        }
+        const reason = PLATFORM_REASON_TAGS[hit.platformReason];
+        return `<span class="daily-review-hit">${label}${material}${reason ? `<span class="daily-review-tag info">${reason}</span>` : ''}</span>`;
+    }
+
+    function renderNameCell(row) {
+        return `${escapeHtml(row.name)}${row.stopped ? '<span class="daily-review-tag">停排</span>' : ''}${row.manual ? '<span class="daily-review-tag manual">手动</span>' : ''}`;
+    }
+
+    function renderPlatformChip(platformId) {
+        return `<span class="daily-review-platform platform-${escapeHtml(platformId)}">${escapeHtml(platformName(platformId))}</span>`;
+    }
+
+    function renderAction(row, date) {
+        const copied = copiedState.get(`${date}|${row.key}`);
+        const doneClass = copied ? ' done' : '';
+        if (!row.hasReview) {
+            return `<button type="button" class="action-btn daily-review-copy${doneClass}" data-action="copy-no-review" data-key="${escapeHtml(row.key)}">${copied ? '已复制 ✓' : '复制无复习'}</button>`;
+        }
+        if (!meetingConfig.getAntiForgettingMeetingIdByPlatform(row.platform)) {
+            return '<span class="daily-review-status warn">⚠️ 会议号未配置</span>';
+        }
+        return `<button type="button" class="action-btn notice daily-review-copy${doneClass}" data-action="copy-notice" data-key="${escapeHtml(row.key)}">${copied ? `已复制 ✓ ${escapeHtml(copied)}` : '复制会议通知'}</button>`;
+    }
+
+    function renderTable(rows, date) {
+        if (rows.length === 0) {
+            tableEl.innerHTML = '<div class="empty">名单为空：请到排课学生管理添加学员，或点「编辑名单」手动添加。</div>';
+            return;
+        }
+        let previousPlatform = '';
+        const body = rows.map((row) => {
+            const groupClass = previousPlatform && previousPlatform !== row.platform ? ' class="daily-review-group-start"' : '';
+            previousPlatform = row.platform;
+            const status = row.hasReview
+                ? `<span class="daily-review-status ok">有复习 · ${row.bookCount} 册</span>`
+                : '<span class="daily-review-status none">无复习</span>';
+            const sources = row.hits.length ? row.hits.map(renderHit).join('') : '—';
+            return `<tr${groupClass} data-key="${escapeHtml(row.key)}">
+                <td class="daily-review-name">${renderNameCell(row)}</td>
+                <td>${renderPlatformChip(row.platform)}</td>
+                <td>${status}</td>
+                <td class="daily-review-sources">${sources}</td>
+                <td>${renderAction(row, date)}</td>
+            </tr>`;
+        }).join('');
+        tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
+            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>操作</th></tr></thead>
+            <tbody>${body}</tbody>
+        </table>`;
+    }
+
+    function renderRulesEditor() {
+        const rules = loadRules();
+        const rows = PLATFORM_ORDER.map((platformId) => {
+            const rule = rules[platformId];
+            const placeholder = PLACEHOLDER_PLATFORMS.includes(platformId)
+                && sameOffsets(rule.regular, DEFAULT_REVIEW_RULES.lixiaolaila.regular)
+                ? '<span class="daily-review-tag">占位</span>' : '';
+            return `<tr>
+                <td>${renderPlatformChip(platformId)}</td>
+                <td><input class="daily-review-rule-input" data-rule-platform="${platformId}" data-rule-kind="regular" value="${formatReviewOffsets(rule.regular)}"> <span class="daily-review-muted">${rule.regular.length}次</span>${placeholder}</td>
+                <td><input class="daily-review-rule-input short" data-rule-platform="${platformId}" data-rule-kind="trial" value="${formatReviewOffsets(rule.trial)}"> <span class="daily-review-muted">${rule.trial.length}次</span></td>
+            </tr>`;
+        }).join('');
+        rulesEditor.innerHTML = `
+            <div class="daily-review-editor-head">
+                <strong>复习规则</strong>
+                <span class="daily-review-muted">填“上课后第几天复习”，逗号分隔；留空表示不复习</span>
+                <span class="daily-review-spacer"></span>
+                <button type="button" data-action="rules-reset">恢复默认</button>
+                <button type="button" class="important-primary-btn" data-action="rules-save">保存</button>
+            </div>
+            <table class="quota-result-table daily-review-table">
+                <thead><tr><th>平台</th><th>正课（体验课以外全部）</th><th>体验课</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <div class="daily-review-muted">「占位」= 暂按李校默认，接到真实学生后再改；未列出的平台按李校默认。</div>`;
+    }
+
+    function renderListEditor() {
+        const overrides = loadOverrides();
+        const rows = currentRows.map((row) => `<tr>
+            <td class="daily-review-name">${renderNameCell(row)}</td>
+            <td>${renderPlatformChip(row.platform)}</td>
+            <td class="daily-review-muted">${row.manual ? '手动添加' : row.stopped ? '停排' : '排课中'}</td>
+            <td><button type="button" class="daily-review-danger" data-action="list-remove" data-key="${escapeHtml(row.key)}">移出</button></td>
+        </tr>`).join('');
+        const platformOptions = PLATFORM_ORDER.map((platformId) => `<option value="${platformId}">${escapeHtml(platformName(platformId))}</option>`).join('');
+        const removed = overrides.removed.map((item) => `<span class="daily-review-removed-item">${escapeHtml(item.name)}（${escapeHtml(platformName(item.platform))}）<button type="button" class="daily-review-link" data-action="list-restore" data-name="${escapeHtml(item.name)}" data-platform="${escapeHtml(item.platform)}">恢复</button></span>`).join('');
+        listEditor.innerHTML = `
+            <div class="daily-review-editor-head">
+                <strong>编辑监测名单</strong>
+                <span class="daily-review-muted">只影响本名单，不改排课、不改隐藏学生</span>
+                <span class="daily-review-spacer"></span>
+                <button type="button" class="important-primary-btn" data-action="list-done">完成</button>
+            </div>
+            <table class="quota-result-table daily-review-table">
+                <thead><tr><th>学员</th><th>平台</th><th>来源</th><th>操作</th></tr></thead>
+                <tbody>${rows}
+                    <tr>
+                        <td><input id="dailyReviewAddName" type="text" placeholder="输入学员名"></td>
+                        <td><select id="dailyReviewAddPlatform">${platformOptions}</select></td>
+                        <td class="daily-review-muted">不在排课里、但还要复习的学员</td>
+                        <td><button type="button" class="action-btn notice" data-action="list-add">＋ 添加</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="daily-review-muted">已移出：${removed || '无'}</div>`;
+    }
+
+    function loadLxllReviews() {
+        const pending = { status: 'loading' };
+        lxllResult = pending;
+        render();
+        fetchLxllPlatformReviews({ storage, fetchImpl, normalizeName }).then((result) => {
+            if (lxllResult !== pending) return;
+            lxllResult = result;
+            render();
+        });
+    }
+
+    function render() {
+        const date = getTargetDate();
+        const { rows, summary } = buildDailyReview({
+            entries: getEntries(),
+            overrides: loadOverrides(),
+            rules: loadRules(),
+            date,
+            getClassStats: loadClassStats,
+            isExcluded,
+            normalizeName,
+            platformReviews: lxllResult ? { [LXLL_PLATFORM_ID]: lxllResult } : undefined
+        });
+        currentRows = rows;
+        renderSummary(date, summary);
+        renderPlatformStatus(rows, summary, lxllResult);
+        renderTable(rows, date);
+        if (!listEditor.hidden) renderListEditor();
+        if (!lxllResult && rows.some((row) => row.platform === LXLL_PLATFORM_ID)) loadLxllReviews();
+    }
+
+    async function copyForRow(row, action) {
+        const date = getTargetDate();
+        let message;
+        let clock = '';
+        if (action === 'copy-notice') {
+            clock = getReminderClock();
+            if (!clock) {
+                showToast?.('提醒时间格式无效，请使用 HH:mm');
+                return;
+            }
+            message = buildReviewNoticeMessage(clock, meetingConfig.getAntiForgettingTencentMeetingTagByPlatform(row.platform));
+        } else {
+            message = buildNoReviewMessage();
+        }
+        const copied = await copyText(message);
+        showCopied?.(copied, message, `已复制 ${row.name} 的${action === 'copy-notice' ? '抗遗忘通知' : '无复习提示'}：`);
+        if (!copied) return;
+        copiedState.set(`${date}|${row.key}`, clock || true);
+        if (clock && reminderInput) reminderInput.value = `${date}T${addMinutesToClock(clock, 5)}`;
+        render();
+    }
+
+    function saveRules() {
+        const rules = {};
+        const errors = [];
+        rulesEditor.querySelectorAll('[data-rule-platform]').forEach((input) => {
+            const platformId = input.dataset.rulePlatform;
+            const kind = input.dataset.ruleKind;
+            const { offsets, error } = parseReviewOffsets(input.value);
+            input.classList.toggle('invalid', Boolean(error));
+            if (error) errors.push(`${platformName(platformId)}${REVIEW_KIND_LABELS[kind]}：${error}`);
+            rules[platformId] = { ...rules[platformId], [kind]: offsets };
+        });
+        if (errors.length) {
+            showToast?.(errors[0], 3500);
+            return;
+        }
+        storage.setItem(REVIEW_RULES_STORAGE_KEY, JSON.stringify(rules));
+        rulesEditor.hidden = true;
+        render();
+        showToast?.('复习规则已保存');
+    }
+
+    function updateOverrides(update) {
+        saveOverrides(update(loadOverrides()));
+        render();
+    }
+
+    board.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button || !board.contains(button)) return;
+        const action = button.dataset.action || button.id;
+        const row = currentRows.find((item) => item.key === button.dataset.key);
+
+        if (action === 'copy-notice' || action === 'copy-no-review') {
+            if (row) copyForRow(row, action);
+        } else if (action === 'dailyReviewRefreshButton') {
+            lxllResult = null;
+            render();
+            showToast?.('今日抗遗忘名单已刷新');
+        } else if (action === 'dailyReviewRulesButton') {
+            rulesEditor.hidden = !rulesEditor.hidden;
+            if (!rulesEditor.hidden) renderRulesEditor();
+        } else if (action === 'dailyReviewEditListButton') {
+            listEditor.hidden = !listEditor.hidden;
+            if (!listEditor.hidden) renderListEditor();
+        } else if (action === 'rules-save') {
+            saveRules();
+        } else if (action === 'rules-reset') {
+            storage.removeItem(REVIEW_RULES_STORAGE_KEY);
+            renderRulesEditor();
+            render();
+            showToast?.('已恢复默认复习规则');
+        } else if (action === 'list-done') {
+            listEditor.hidden = true;
+        } else if (action === 'list-remove' && row) {
+            updateOverrides((overrides) => removeMonitoredStudent(overrides, row));
+        } else if (action === 'platform-add') {
+            updateOverrides((overrides) => addManualStudent(overrides, { name: button.dataset.name, platform: LXLL_PLATFORM_ID }));
+        } else if (action === 'list-restore') {
+            updateOverrides((overrides) => restoreMonitoredStudent(overrides, { name: button.dataset.name, platform: button.dataset.platform }));
+        } else if (action === 'list-add') {
+            const nameInput = document.getElementById('dailyReviewAddName');
+            const name = String(nameInput?.value || '').trim();
+            if (!name) {
+                showToast?.('请输入学员名');
+                return;
+            }
+            const platform = document.getElementById('dailyReviewAddPlatform')?.value;
+            updateOverrides((overrides) => addManualStudent(overrides, { name, platform }));
+        }
+    });
+
+    reminderInput?.addEventListener('change', render);
+    render();
+    return { refresh: render };
+}

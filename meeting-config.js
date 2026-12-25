@@ -23,8 +23,8 @@
         zhixiaoyi: Object.freeze({
             id: "zhixiaoyi",
             displayName: "芝小忆",
-            meetingId: "",
-            antiForgettingMeetingId: "",
+            meetingId: "665-4141-3515",
+            antiForgettingMeetingId: "665-4141-3515",
             salaryRates: Object.freeze({
                 "词汇课": Object.freeze({ hourlyRate: 50, estimated: false }),
                 "阅读完型语法课": Object.freeze({ hourlyRate: 55, estimated: true }),

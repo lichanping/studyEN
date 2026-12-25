@@ -107,8 +107,8 @@ function testAntiForgettingMeetingConfigBehavior() {
         ["李校来啦", "百分缔", "麦穗英语", "芝小忆"]);
     const zxy = loadMeetingConfig(configContent, { storedPlatformId: "zhixiaoyi" });
     assert.strictEqual(zxy.getCurrentPlatformId(), "zhixiaoyi");
-    assert.strictEqual(zxy.getCurrentTencentMeetingTag(), "芝小忆会议号未配置");
-    assert.strictEqual(zxy.getCurrentAntiForgettingTencentMeetingTag(), "芝小忆会议号未配置");
+    assert.strictEqual(zxy.getCurrentTencentMeetingTag(), "#腾讯会议：665-4141-3515");
+    assert.strictEqual(zxy.getCurrentAntiForgettingTencentMeetingTag(), "#腾讯会议：665-4141-3515");
 
     assert.strictEqual(
         config.getAntiForgettingMeetingIdByPlatform("baifendii"),

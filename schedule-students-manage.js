@@ -439,7 +439,7 @@ function handleSubmit(event) {
 function exportOverride() {
     const override = loadOverrideConfig();
     if (!override) {
-        alert("当前没有本地覆盖配置可导出");
+        alert("当前没有可备份的排课名单（正在使用内置配置）");
         return;
     }
     const blob = new Blob([JSON.stringify(override, null, 2)], { type: "application/json" });
