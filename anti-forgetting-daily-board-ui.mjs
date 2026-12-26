@@ -6,7 +6,11 @@ import {
     MONITOR_OVERRIDES_STORAGE_KEY,
     REVIEW_SCHEDULE_STORAGE_KEY,
     REVIEW_DURATION_STORAGE_KEY,
+    PRESET_TIMES_STORAGE_KEY,
     normalizeReviewDuration,
+    normalizePresetClock,
+    setPresetTime,
+    resolveReviewRowAction,
     upsertScheduledReview,
     removeScheduledReview,
     listScheduledReviews,
@@ -24,9 +28,8 @@ import {
     restoreMonitoredStudent,
     buildDailyReview,
     formatReviewHit,
-    buildReviewNoticeMessage,
-    addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261226-2';
+    buildReviewNoticeMessage
+} from './anti-forgetting-daily-board.mjs?v=20261226-3';
 
 export { buildReviewNoticeMessage };
 
@@ -114,7 +117,6 @@ export function mountDailyReviewBoard({
     const tableEl = document.getElementById('dailyReviewTable');
     const rulesEditor = document.getElementById('dailyReviewRulesEditor');
     const listEditor = document.getElementById('dailyReviewListEditor');
-    const reminderInput = document.getElementById('antiForgettingStartTime');
     const durationInput = document.getElementById('dailyReviewDuration');
     const scheduleLists = ['todayList', 'tomorrowList'].map((id) => document.getElementById(id)).filter(Boolean);
     const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
@@ -125,14 +127,11 @@ export function mountDailyReviewBoard({
     const platformName = (platformId) => meetingConfig?.getPlatformDisplayName?.(platformId) || platformId;
 
     function getTargetDate() {
-        const value = String(reminderInput?.value || '').trim();
-        return /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : today();
+        return today();
     }
 
-    function getReminderClock() {
-        const match = String(reminderInput?.value || '').trim().match(/T(\d{2}):(\d{2})$/);
-        if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return '';
-        return `${match[1]}:${match[2]}`;
+    function loadPresets() {
+        return readJson(storage, PRESET_TIMES_STORAGE_KEY) || {};
     }
 
     function loadRules() {
@@ -206,17 +205,21 @@ export function mountDailyReviewBoard({
     }
 
     function renderAction(row, date) {
-        const copied = row.hasReview
-            ? loadSchedule()[date]?.[row.key]?.clock
-            : copiedState.get(`${date}|${row.key}`);
-        const doneClass = copied ? ' done' : '';
-        if (!row.hasReview) {
-            return `<button type="button" class="action-btn daily-review-copy${doneClass}" data-action="copy-no-review" data-key="${escapeHtml(row.key)}">${copied ? '已复制 ✓' : '复制无复习'}</button>`;
-        }
-        if (!meetingConfig.getAntiForgettingMeetingIdByPlatform(row.platform)) {
-            return '<span class="daily-review-status warn">⚠️ 会议号未配置</span>';
-        }
-        return `<button type="button" class="action-btn notice daily-review-copy${doneClass}" data-action="copy-notice" data-key="${escapeHtml(row.key)}">${copied ? `已复制 ✓ ${escapeHtml(copied)}` : '复制会议通知'}</button>`;
+        const state = resolveReviewRowAction({
+            hasReview: row.hasReview,
+            preset: loadPresets()[row.key],
+            meetingConfigured: Boolean(meetingConfig.getAntiForgettingMeetingIdByPlatform(row.platform)),
+            copiedClock: row.hasReview ? loadSchedule()[date]?.[row.key]?.clock || '' : '',
+            noReviewCopied: copiedState.get(`${date}|${row.key}`)
+        });
+        if (state.action === 'meeting-missing') return `<span class="daily-review-status warn">${state.label}</span>`;
+        const classes = `action-btn${state.action === 'copy-notice' ? ' notice' : ''} daily-review-copy${state.done ? ' done' : ''}`;
+        return `<button type="button" class="${classes}" data-action="${state.action}" data-key="${escapeHtml(row.key)}"${state.disabled ? ' disabled' : ''}>${escapeHtml(state.label)}</button>`;
+    }
+
+    function renderPreset(row) {
+        const preset = normalizePresetClock(loadPresets()[row.key]);
+        return `<input type="time" class="daily-review-preset${preset ? ' set' : ''}" data-action="preset-time" data-key="${escapeHtml(row.key)}" value="${preset}" aria-label="${escapeHtml(row.name)} 预设复习时间">`;
     }
 
     function renderTable(rows, date) {
@@ -237,11 +240,12 @@ export function mountDailyReviewBoard({
                 <td>${renderPlatformChip(row.platform)}</td>
                 <td>${status}</td>
                 <td class="daily-review-sources">${sources}</td>
-                <td>${renderAction(row, date)}</td>
+                <td>${renderPreset(row)}</td>
+                <td class="daily-review-action">${renderAction(row, date)}</td>
             </tr>`;
         }).join('');
         tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
-            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>操作</th></tr></thead>
+            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>预设</th><th>操作</th></tr></thead>
             <tbody>${body}</tbody>
         </table>`;
     }
@@ -341,9 +345,9 @@ export function mountDailyReviewBoard({
         let message;
         let clock = '';
         if (action === 'copy-notice') {
-            clock = getReminderClock();
+            clock = normalizePresetClock(loadPresets()[row.key]);
             if (!clock) {
-                showToast?.('提醒时间格式无效，请使用 HH:mm');
+                showToast?.(`请先填写 ${row.name} 的预设时间`);
                 return;
             }
             message = buildReviewNoticeMessage(clock, meetingConfig.getAntiForgettingTencentMeetingTagByPlatform(row.platform));
@@ -354,11 +358,9 @@ export function mountDailyReviewBoard({
         showCopied?.(copied, message, `已复制 ${row.name} 的${action === 'copy-notice' ? '抗遗忘通知' : '无复习提示'}：`);
         if (!copied) return;
         if (action === 'copy-notice') {
-            const duration = getReviewDuration();
             saveSchedule(upsertScheduledReview(loadSchedule(), date, {
-                key: row.key, name: row.name, platform: row.platform, clock, duration, books: row.bookCount
+                key: row.key, name: row.name, platform: row.platform, clock, duration: getReviewDuration(), books: row.bookCount
             }));
-            if (reminderInput) reminderInput.value = `${date}T${addMinutesToClock(clock, duration)}`;
         } else {
             copiedState.set(`${date}|${row.key}`, true);
         }
@@ -513,7 +515,17 @@ export function mountDailyReviewBoard({
         }
     });
 
-    reminderInput?.addEventListener('change', render);
+    board.addEventListener('change', (event) => {
+        const input = event.target.closest('input[data-action="preset-time"]');
+        if (!input) return;
+        const { key } = input.dataset;
+        const presets = setPresetTime(loadPresets(), key, input.value);
+        storage.setItem(PRESET_TIMES_STORAGE_KEY, JSON.stringify(presets));
+        input.classList.toggle('set', Boolean(presets[key]));
+        const row = currentRows.find((item) => item.key === key);
+        const cell = input.closest('tr')?.querySelector('.daily-review-action');
+        if (row && cell) cell.innerHTML = renderAction(row, getTargetDate());
+    });
     if (durationInput) {
         durationInput.value = String(normalizeReviewDuration(storage.getItem(REVIEW_DURATION_STORAGE_KEY)));
         durationInput.addEventListener('change', () => {

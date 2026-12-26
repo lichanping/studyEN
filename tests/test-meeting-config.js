@@ -155,8 +155,12 @@ function testAntiForgettingNotificationCallSites() {
         "抗遗忘提醒文案应使用抗遗忘会议号"
     );
     assert.ok(
-        scheduleContent.includes("getCurrentAntiForgettingTencentMeetingTag"),
-        "抗遗忘通知按钮应使用抗遗忘会议号"
+        !scheduleContent.includes("getCurrentAntiForgettingTencentMeetingTag"),
+        "排课页不应再按当前平台生成抗遗忘通知"
+    );
+    assert.ok(
+        read("anti-forgetting-daily-board-ui.mjs").includes("getAntiForgettingTencentMeetingTagByPlatform(row.platform)"),
+        "今日抗遗忘应按学员所在平台取抗遗忘会议号"
     );
     assert.ok(
         classFormalContent.includes("getCurrentTencentMeetingTag"),
