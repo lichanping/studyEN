@@ -364,3 +364,12 @@ test('排课页课表：每行带开始/结束/是否有效，列带日期；改
     assert.match(body, /row\.dataset\.end = /);
     assert.match(body, /dispatchEvent\(new Event\("schedule-lesson-time-changed"\)\)/);
 });
+
+test('课表抗遗忘卡片「发送通知」：按卡片的时间和学员平台会议号生成，与面板首次复制一致', async () => {
+    const { buildScheduledReviewNotice } = await import('../anti-forgetting-daily-board-ui.mjs');
+    const meetingConfig = { getAntiForgettingTencentMeetingTagByPlatform: (platform) => ({ baifendii: '#腾讯会议：684-1587-8369' })[platform] };
+    assert.equal(
+        buildScheduledReviewNotice({ name: '李启晨', platform: 'baifendii', clock: '15:20' }, meetingConfig),
+        board.buildReviewNoticeMessage('15:20', '#腾讯会议：684-1587-8369')
+    );
+});

@@ -26,9 +26,13 @@ import {
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261226-1';
+} from './anti-forgetting-daily-board.mjs?v=20261226-2';
 
 export { buildReviewNoticeMessage };
+
+export function buildScheduledReviewNotice(review, meetingConfig) {
+    return buildReviewNoticeMessage(review.clock, meetingConfig.getAntiForgettingTencentMeetingTagByPlatform(review.platform));
+}
 
 const WEEKDAYS = '日一二三四五六';
 const SCHEDULE_BOARD_PROXY_URL = '/.netlify/functions/schedule-board';
@@ -397,8 +401,11 @@ export function mountDailyReviewBoard({
             <span class="student">${escapeHtml(review.name)}</span>
             ${renderPlatformChip(review.platform)}
             <span class="end-time">→ ${end}</span>
-            <span class="daily-review-muted">${Number(review.books) || 0} 册 · 已发通知</span>
+            <span class="daily-review-muted">${Number(review.books) || 0} 册</span>
             ${conflictText}
+        </div>
+        <div class="daily-review-card-actions">
+            <button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
             <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>
         </div>`;
         return card;
@@ -514,10 +521,18 @@ export function mountDailyReviewBoard({
             storage.setItem(REVIEW_DURATION_STORAGE_KEY, durationInput.value);
         });
     }
-    scheduleLists.forEach((list) => list.addEventListener('click', (event) => {
-        const button = event.target.closest('button[data-action="schedule-remove"]');
+    scheduleLists.forEach((list) => list.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action^="schedule-"]');
         if (!button) return;
-        saveSchedule(removeScheduledReview(loadSchedule(), button.dataset.date, button.dataset.key));
+        const { date, key } = button.dataset;
+        if (button.dataset.action === 'schedule-notify') {
+            const review = loadSchedule()[date]?.[key];
+            if (!review) return;
+            const message = buildScheduledReviewNotice(review, meetingConfig);
+            showCopied?.(await copyText(message), message, `已复制 ${review.name} 的抗遗忘通知：`);
+            return;
+        }
+        saveSchedule(removeScheduledReview(loadSchedule(), date, key));
         render();
         renderScheduleCards();
     }));

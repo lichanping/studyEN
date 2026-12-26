@@ -1192,7 +1192,10 @@
         .daily-review-removed-item { margin-right: 12px; }
         .daily-review-duration { width: 64px; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.10); border: 1px dashed rgba(122, 79, 160, 0.5); }
-        .daily-review-schedule-card .class-main { flex-wrap: wrap; }
+        .class-item.daily-review-schedule-card { align-items: center; }
+        .daily-review-schedule-card .class-main { flex: 1 1 auto; width: auto; flex-wrap: wrap; overflow: visible; }
+        .daily-review-card-actions { display: inline-flex; gap: 6px; margin-left: auto; flex: none; }
+        .daily-review-card-actions .action-btn { min-width: 0; padding: 4px 8px; }
         .daily-review-schedule-tag { padding: 1px 7px; border-radius: 5px; background: #7a4fa0; color: #fff; font-size: 12px; font-weight: 700; }
         .daily-review-title-pill { margin-left: 8px; background: rgba(122, 79, 160, 0.14); color: #7a4fa0; }
         @media (prefers-color-scheme: dark) {
@@ -3521,7 +3524,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261226-1';
+    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261226-2';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
