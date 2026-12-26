@@ -4,6 +4,14 @@ import {
     DEFAULT_REVIEW_RULES,
     REVIEW_RULES_STORAGE_KEY,
     MONITOR_OVERRIDES_STORAGE_KEY,
+    REVIEW_SCHEDULE_STORAGE_KEY,
+    REVIEW_DURATION_STORAGE_KEY,
+    normalizeReviewDuration,
+    upsertScheduledReview,
+    removeScheduledReview,
+    listScheduledReviews,
+    summarizeScheduledReviews,
+    planReviewCards,
     REVIEW_KIND_LABELS,
     LXLL_PLATFORM_ID,
     parseLxllAntiForgetList,
@@ -18,9 +26,13 @@ import {
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261225-3';
+} from './anti-forgetting-daily-board.mjs?v=20261226-2';
 
 export { buildReviewNoticeMessage };
+
+export function buildScheduledReviewNotice(review, meetingConfig) {
+    return buildReviewNoticeMessage(review.clock, meetingConfig.getAntiForgettingTencentMeetingTagByPlatform(review.platform));
+}
 
 const WEEKDAYS = '日一二三四五六';
 const SCHEDULE_BOARD_PROXY_URL = '/.netlify/functions/schedule-board';
@@ -103,6 +115,8 @@ export function mountDailyReviewBoard({
     const rulesEditor = document.getElementById('dailyReviewRulesEditor');
     const listEditor = document.getElementById('dailyReviewListEditor');
     const reminderInput = document.getElementById('antiForgettingStartTime');
+    const durationInput = document.getElementById('dailyReviewDuration');
+    const scheduleLists = ['todayList', 'tomorrowList'].map((id) => document.getElementById(id)).filter(Boolean);
     const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
     const copiedState = new Map();
     let currentRows = [];
@@ -192,7 +206,9 @@ export function mountDailyReviewBoard({
     }
 
     function renderAction(row, date) {
-        const copied = copiedState.get(`${date}|${row.key}`);
+        const copied = row.hasReview
+            ? loadSchedule()[date]?.[row.key]?.clock
+            : copiedState.get(`${date}|${row.key}`);
         const doneClass = copied ? ' done' : '';
         if (!row.hasReview) {
             return `<button type="button" class="action-btn daily-review-copy${doneClass}" data-action="copy-no-review" data-key="${escapeHtml(row.key)}">${copied ? '已复制 ✓' : '复制无复习'}</button>`;
@@ -337,9 +353,93 @@ export function mountDailyReviewBoard({
         const copied = await copyText(message);
         showCopied?.(copied, message, `已复制 ${row.name} 的${action === 'copy-notice' ? '抗遗忘通知' : '无复习提示'}：`);
         if (!copied) return;
-        copiedState.set(`${date}|${row.key}`, clock || true);
-        if (clock && reminderInput) reminderInput.value = `${date}T${addMinutesToClock(clock, 5)}`;
+        if (action === 'copy-notice') {
+            const duration = getReviewDuration();
+            saveSchedule(upsertScheduledReview(loadSchedule(), date, {
+                key: row.key, name: row.name, platform: row.platform, clock, duration, books: row.bookCount
+            }));
+            if (reminderInput) reminderInput.value = `${date}T${addMinutesToClock(clock, duration)}`;
+        } else {
+            copiedState.set(`${date}|${row.key}`, true);
+        }
         render();
+        renderScheduleCards();
+    }
+
+    function getReviewDuration() {
+        return normalizeReviewDuration(durationInput?.value);
+    }
+
+    function loadSchedule() {
+        return readJson(storage, REVIEW_SCHEDULE_STORAGE_KEY) || {};
+    }
+
+    function saveSchedule(schedule) {
+        storage.setItem(REVIEW_SCHEDULE_STORAGE_KEY, JSON.stringify(schedule));
+    }
+
+    function readLessons(list) {
+        return Array.from(list.children).filter((element) => element.classList.contains('class-item')
+            && !element.classList.contains('daily-review-schedule-card')).map((element) => ({
+            element,
+            student: element.dataset.student || '',
+            start: element.dataset.start || '',
+            end: element.dataset.end || '',
+            active: element.dataset.active === '1'
+        }));
+    }
+
+    function buildScheduleCard(item, date) {
+        const { review, end, conflict } = item;
+        const card = document.createElement('div');
+        card.className = 'class-item daily-review-schedule-card';
+        card.dataset.reviewKey = review.key;
+        const conflictText = conflict ? `<span class="daily-review-tag warn">⚠️ 与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠</span>` : '';
+        card.innerHTML = `<div class="class-main">
+            <span class="time">${escapeHtml(review.clock)}</span>
+            <span class="daily-review-schedule-tag">抗遗忘</span>
+            <span class="student">${escapeHtml(review.name)}</span>
+            ${renderPlatformChip(review.platform)}
+            <span class="end-time">→ ${end}</span>
+            <span class="daily-review-muted">${Number(review.books) || 0} 册</span>
+            ${conflictText}
+        </div>
+        <div class="daily-review-card-actions">
+            <button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
+            <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>
+        </div>`;
+        return card;
+    }
+
+    function renderTitlePill(list, reviews) {
+        const title = document.getElementById(list.id === 'todayList' ? 'todayColumnTitle' : 'tomorrowColumnTitle');
+        if (!title) return;
+        title.querySelector('.daily-review-title-pill')?.remove();
+        if (!reviews.length) return;
+        const { students, books } = summarizeScheduledReviews(reviews);
+        const pill = document.createElement('span');
+        pill.className = 'pill daily-review-title-pill';
+        pill.textContent = `抗遗忘 ${students} 人 · ${books} 册`;
+        title.insertBefore(pill, title.querySelector('.add-extra-btn'));
+    }
+
+    function renderScheduleCards() {
+        const schedule = loadSchedule();
+        scheduleLists.forEach((list) => {
+            list.querySelectorAll('.daily-review-schedule-card').forEach((card) => card.remove());
+            const date = list.dataset.date;
+            const reviews = date ? listScheduledReviews(schedule, date) : [];
+            renderTitlePill(list, reviews);
+            if (!reviews.length) {
+                if (!list.children.length) list.innerHTML = '<div class="empty">这一天没有排课。</div>';
+                return;
+            }
+            list.querySelector(':scope > .empty')?.remove();
+            const lessons = readLessons(list);
+            planReviewCards(lessons, reviews).forEach((item) => {
+                list.insertBefore(buildScheduleCard(item, date), lessons[item.beforeIndex]?.element || null);
+            });
+        });
     }
 
     function saveRules() {
@@ -414,6 +514,31 @@ export function mountDailyReviewBoard({
     });
 
     reminderInput?.addEventListener('change', render);
+    if (durationInput) {
+        durationInput.value = String(normalizeReviewDuration(storage.getItem(REVIEW_DURATION_STORAGE_KEY)));
+        durationInput.addEventListener('change', () => {
+            durationInput.value = String(getReviewDuration());
+            storage.setItem(REVIEW_DURATION_STORAGE_KEY, durationInput.value);
+        });
+    }
+    scheduleLists.forEach((list) => list.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action^="schedule-"]');
+        if (!button) return;
+        const { date, key } = button.dataset;
+        if (button.dataset.action === 'schedule-notify') {
+            const review = loadSchedule()[date]?.[key];
+            if (!review) return;
+            const message = buildScheduledReviewNotice(review, meetingConfig);
+            showCopied?.(await copyText(message), message, `已复制 ${review.name} 的抗遗忘通知：`);
+            return;
+        }
+        saveSchedule(removeScheduledReview(loadSchedule(), date, key));
+        render();
+        renderScheduleCards();
+    }));
+    window.addEventListener('schedule-updated', renderScheduleCards);
+    window.addEventListener('schedule-lesson-time-changed', renderScheduleCards);
+    renderScheduleCards();
     render();
     return { refresh: render };
 }
