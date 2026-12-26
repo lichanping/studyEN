@@ -188,7 +188,7 @@ test('排课页：新增今日抗遗忘面板，提醒时间和抗遗忘通知�
     const panelEnd = html.indexOf('</section>', panelStart);
     const panel = html.slice(panelStart, panelEnd);
     for (const id of ['antiForgettingStartTime', 'antiForgettingNotifyButton', 'dailyReviewRulesButton',
-        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewPlatformStatus', 'dailyReviewTable']) {
+        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewPlatformStatus', 'dailyReviewTable', 'dailyReviewDuration']) {
         assert.ok(panel.includes(`id="${id}"`), `面板内应包含 #${id}`);
     }
     const quotaStart = html.indexOf('课时余额检查');
@@ -308,4 +308,59 @@ test('拉取李校平台：无 token 不发请求；成功解析；登录失效�
     assert.deepEqual(await load('t1', respond(500, {})), { status: 'error', message: '接口异常（HTTP 500）' });
     assert.deepEqual(await load('t1', respond(200, { data: { x: 1 } })), { status: 'error', message: '返回数据格式异常' });
     assert.deepEqual(await load('t1', async () => { throw new Error('offline'); }), { status: 'error', message: '网络异常' });
+});
+
+test('复习时长：默认 5 分钟，只接受 1–180 的整数', () => {
+    assert.equal(board.DEFAULT_REVIEW_DURATION, 5);
+    assert.equal(board.normalizeReviewDuration('10'), 10);
+    for (const bad of [null, '', '0', '-3', '2.5', 'abc', '181']) {
+        assert.equal(board.normalizeReviewDuration(bad), 5, `非法值 ${bad} 应回退 5`);
+    }
+});
+
+test('日程记录：同学员同日覆盖、按时间排序、移除、只保留近 7 天', () => {
+    const rec = (key, clock, books = 1) => ({ key, name: key.split('|')[0], platform: key.split('|')[1], clock, duration: 5, books });
+    let schedule = board.upsertScheduledReview({ '2026-12-10': { 'x|lixiaolaila': rec('x|lixiaolaila', '20:00') } }, '2026-12-26', rec('何浩然|lixiaolaila', '21:30'));
+    schedule = board.upsertScheduledReview(schedule, '2026-12-26', rec('杨开迪|baifendii', '12:00'));
+    schedule = board.upsertScheduledReview(schedule, '2026-12-26', rec('何浩然|lixiaolaila', '21:40', 2));
+    assert.equal(schedule['2026-12-10'], undefined);
+    assert.deepEqual(board.listScheduledReviews(schedule, '2026-12-26').map((item) => `${item.name} ${item.clock} ${item.books}`),
+        ['杨开迪 12:00 1', '何浩然 21:40 2']);
+    schedule = board.removeScheduledReview(schedule, '2026-12-26', '杨开迪|baifendii');
+    assert.deepEqual(board.listScheduledReviews(schedule, '2026-12-26').map((item) => item.name), ['何浩然']);
+    assert.deepEqual(board.listScheduledReviews(schedule, '2026-12-27'), []);
+    assert.deepEqual(board.summarizeScheduledReviews(board.listScheduledReviews(schedule, '2026-12-26')), { students: 1, books: 2 });
+});
+
+test('并入课表：与正常正课按时间穿插，请假/停排仍沉底；时间段重叠才提醒', () => {
+    const lessons = [
+        { student: '胡贝妮', start: '10:00', end: '11:00', active: true },
+        { student: '朱毅烜', start: '13:30', end: '15:30', active: true },
+        { student: '王展晨', start: '22:00', end: '23:00', active: true },
+        { student: '李启晨', start: '16:00', end: '', active: false }
+    ];
+    const review = (name, clock, duration = 5) => ({ key: name, name, clock, duration });
+    const plan = board.planReviewCards(lessons, [
+        review('杨开迪', '12:00'), review('李启晨', '15:20'), review('甲', '15:30'), review('何浩然', '21:58'), review('乙', '23:30'), review('丙', '13:30')
+    ]);
+    assert.deepEqual(plan.map((item) => [item.review.name, item.beforeIndex, item.end, item.conflict ? `${item.conflict.student} ${item.conflict.start}–${item.conflict.end}` : '']), [
+        ['杨开迪', 1, '12:05', ''],
+        ['丙', 2, '13:35', '朱毅烜 13:30–15:30'],
+        ['李启晨', 2, '15:25', '朱毅烜 13:30–15:30'],
+        ['甲', 2, '15:35', ''],
+        ['何浩然', 2, '22:03', '王展晨 22:00–23:00'],
+        ['乙', 3, '23:35', '']
+    ]);
+    assert.deepEqual(board.planReviewCards([], [review('甲', '09:00')]).map((item) => item.beforeIndex), [0]);
+});
+
+test('排课页课表：每行带开始/结束/是否有效，列带日期；改单节时间时通知抗遗忘卡片重排', () => {
+    const html = source('schedule.html');
+    const start = html.indexOf('function renderDayEntries(');
+    const body = html.slice(start, html.indexOf('\n    function ', start + 30));
+    assert.match(body, /list\.dataset\.date = dateValue;/);
+    assert.match(body, /row\.dataset\.active = /);
+    assert.match(body, /row\.dataset\.start = /);
+    assert.match(body, /row\.dataset\.end = /);
+    assert.match(body, /dispatchEvent\(new Event\("schedule-lesson-time-changed"\)\)/);
 });

@@ -1190,6 +1190,14 @@
         .daily-review-danger { color: var(--quota-danger-text); border-color: var(--quota-danger-text); background: var(--quota-danger-bg); }
         .daily-review-link { border: none; background: none; color: var(--action-notice-text); text-decoration: underline; cursor: pointer; padding: 0 4px; }
         .daily-review-removed-item { margin-right: 12px; }
+        .daily-review-duration { width: 64px; }
+        .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.10); border: 1px dashed rgba(122, 79, 160, 0.5); }
+        .daily-review-schedule-card .class-main { flex-wrap: wrap; }
+        .daily-review-schedule-tag { padding: 1px 7px; border-radius: 5px; background: #7a4fa0; color: #fff; font-size: 12px; font-weight: 700; }
+        .daily-review-title-pill { margin-left: 8px; background: rgba(122, 79, 160, 0.14); color: #7a4fa0; }
+        @media (prefers-color-scheme: dark) {
+            .daily-review-title-pill { color: #d3b8ec; }
+        }
         @media (max-width: 900px) {
             .daily-review-table th, .daily-review-table td { padding: 6px; }
             .daily-review-copy { padding: 5px 6px; }
@@ -1276,6 +1284,8 @@ sourceId: 上课记录唯一标识（用于去重）</span>
         <div class="controls">
             <label for="antiForgettingStartTime">提醒时间：</label>
             <input id="antiForgettingStartTime" type="datetime-local" step="60" value="">
+            <label for="dailyReviewDuration">复习时长：</label>
+            <input id="dailyReviewDuration" class="daily-review-duration" type="number" min="1" max="180" step="1" value="5" aria-label="复习时长（分钟）"><span>分钟</span>
             <button id="antiForgettingNotifyButton" class="important-primary-btn" type="button">抗遗忘通知</button>
         </div>
         <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
@@ -2551,6 +2561,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     }
 
     function renderDayEntries(list, entries, dateValue, onChange) {
+        list.dataset.date = dateValue;
         if (entries.length === 0) {
             list.innerHTML = '<div class="empty">这一天没有排课。</div>';
             return;
@@ -2568,6 +2579,8 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 
             const row = document.createElement("div");
             row.className = "class-item" + (cancelled ? " cancelled" : "") + (disabled ? " disabled-entry" : "");
+            row.dataset.active = cancelled || disabled ? "0" : "1";
+            row.dataset.student = item.student;
 
             const mainGroup = document.createElement("div");
             mainGroup.className = "class-main";
@@ -2591,11 +2604,13 @@ sourceId: 上课记录唯一标识（用于去重）</span>
                     timeInput.value = fallbackClock;
                     setOverrideClock(item, dateValue, fallbackClock);
                     updateEndTime();
+                    window.dispatchEvent(new Event("schedule-lesson-time-changed"));
                     return;
                 }
                 setOverrideClock(item, dateValue, normalized);
                 timeInput.value = normalized;
                 updateEndTime();
+                window.dispatchEvent(new Event("schedule-lesson-time-changed"));
             });
 
             const student = document.createElement("span");
@@ -2642,7 +2657,10 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             function updateEndTime() {
                 const startClock = normalizeClockInput(timeInput.value || "");
                 const durMin = Number(duration.value) || currentDurationMinutes;
-                if (!cancelled && !disabled && startClock && isValidClock(startClock)) {
+                const validStart = startClock && isValidClock(startClock) ? startClock : "";
+                row.dataset.start = validStart;
+                row.dataset.end = validStart ? computeEndClock(validStart, durMin) : "";
+                if (!cancelled && !disabled && validStart) {
                     endTimeSpan.textContent = "→ " + computeEndClock(startClock, durMin);
                     endTimeSpan.style.display = "";
                 } else {
@@ -3503,7 +3521,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261225-3';
+    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261226-1';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
