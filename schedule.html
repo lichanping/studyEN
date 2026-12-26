@@ -1190,7 +1190,11 @@
         .daily-review-danger { color: var(--quota-danger-text); border-color: var(--quota-danger-text); background: var(--quota-danger-bg); }
         .daily-review-link { border: none; background: none; color: var(--action-notice-text); text-decoration: underline; cursor: pointer; padding: 0 4px; }
         .daily-review-removed-item { margin-right: 12px; }
+        .daily-review-duration-field { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
         .daily-review-duration { width: 64px; }
+        .daily-review-preset { width: 104px; padding: 4px 6px; border: 1px dashed var(--line); border-radius: 6px; background: var(--surface); color: var(--subtle); font: inherit; font-size: 13px; }
+        .daily-review-preset.set { border: 1px solid rgba(122, 79, 160, 0.5); background: rgba(122, 79, 160, 0.10); color: #7a4fa0; font-weight: 700; }
+        .daily-review-copy:disabled { cursor: not-allowed; opacity: 0.6; border-style: dashed; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.10); border: 1px dashed rgba(122, 79, 160, 0.5); }
         .class-item.daily-review-schedule-card { align-items: center; }
         .daily-review-schedule-card .class-main { flex: 1 1 auto; width: auto; flex-wrap: wrap; overflow: visible; }
@@ -1199,7 +1203,7 @@
         .daily-review-schedule-tag { padding: 1px 7px; border-radius: 5px; background: #7a4fa0; color: #fff; font-size: 12px; font-weight: 700; }
         .daily-review-title-pill { margin-left: 8px; white-space: nowrap; background: rgba(122, 79, 160, 0.14); color: #7a4fa0; }
         @media (prefers-color-scheme: dark) {
-            .daily-review-title-pill { color: #d3b8ec; }
+            .daily-review-title-pill, .daily-review-preset.set { color: #d3b8ec; }
         }
         @media (max-width: 900px) {
             .daily-review-table th, .daily-review-table td { padding: 6px; }
@@ -1209,6 +1213,7 @@
             .daily-review-table { font-size: 13px; }
             .daily-review-name, .daily-review-status { white-space: normal; word-break: keep-all; }
             .daily-review-platform { padding: 1px 4px; }
+            .daily-review-preset { width: 86px; padding: 3px 4px; }
         }
     </style>
 </head>
@@ -1279,17 +1284,12 @@ sourceId: 上课记录唯一标识（用于去重）</span>
         <div class="daily-review-head controls">
             <h2 class="appointment-title">今日抗遗忘</h2>
             <span id="dailyReviewSummary" class="daily-review-summary"></span>
+            <label class="daily-review-duration-field" for="dailyReviewDuration">复习时长
+                <input id="dailyReviewDuration" class="daily-review-duration" type="number" min="1" max="180" step="1" value="5" aria-label="复习时长（分钟）">分钟</label>
             <span class="daily-review-spacer"></span>
             <button id="dailyReviewRulesButton" type="button">复习规则</button>
             <button id="dailyReviewEditListButton" type="button">编辑名单</button>
             <button id="dailyReviewRefreshButton" type="button">刷新</button>
-        </div>
-        <div class="controls">
-            <label for="antiForgettingStartTime">提醒时间：</label>
-            <input id="antiForgettingStartTime" type="datetime-local" step="60" value="">
-            <label for="dailyReviewDuration">复习时长：</label>
-            <input id="dailyReviewDuration" class="daily-review-duration" type="number" min="1" max="180" step="1" value="5" aria-label="复习时长（分钟）"><span>分钟</span>
-            <button id="antiForgettingNotifyButton" class="important-primary-btn" type="button">抗遗忘通知</button>
         </div>
         <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
         <div id="dailyReviewPlatformStatus" class="hint daily-review-source" hidden></div>
@@ -2340,16 +2340,6 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             return h.padStart(2, "0") + ":" + m.padStart(2, "0");
         }
         return null;
-    }
-
-    function extractDatePartFromDateTimeValue(raw, fallbackDate) {
-        const value = String(raw || "").trim();
-        if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return value.split("T")[0];
-        return fallbackDate;
-    }
-
-    function clockToDateTimeLocalValue(datePart, clockPart) {
-        return `${datePart}T${clockPart}`;
     }
 
     function isValidClock(clock) {
@@ -3524,7 +3514,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard, buildReviewNoticeMessage } from './anti-forgetting-daily-board-ui.mjs?v=20261226-2';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261226-3';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
@@ -4736,53 +4726,6 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     }
 
     refreshScheduleSalarySummary();
-
-    function addMinutesToClock(clock, deltaMinutes) {
-        const [h, m] = clock.split(":").map((n) => Number(n));
-        const total = ((h * 60 + m + deltaMinutes) % (24 * 60) + (24 * 60)) % (24 * 60);
-        const outH = String(Math.floor(total / 60)).padStart(2, "0");
-        const outM = String(total % 60).padStart(2, "0");
-        return outH + ":" + outM;
-    }
-
-    function buildAntiForgettingNoticeMessage(clock) {
-        return buildReviewNoticeMessage(clock, window.APP_MEETING_CONFIG?.getCurrentAntiForgettingTencentMeetingTag?.() || window.APP_MEETING_CONFIG.antiForgettingTencentMeetingTag || window.APP_MEETING_CONFIG?.getCurrentTencentMeetingTag?.() || window.APP_MEETING_CONFIG.tencentMeetingTag);
-    }
-
-    const antiForgettingNotifyButton = document.getElementById("antiForgettingNotifyButton");
-    const antiForgettingStartTimeInput = document.getElementById("antiForgettingStartTime");
-
-    if (antiForgettingStartTimeInput && !antiForgettingStartTimeInput.value) {
-        antiForgettingStartTimeInput.value = clockToDateTimeLocalValue(getTodayYmd(), "19:30");
-    }
-
-    antiForgettingNotifyButton?.addEventListener("click", async () => {
-        const fallbackDate = getTodayYmd();
-        const startDate = extractDatePartFromDateTimeValue(antiForgettingStartTimeInput?.value || "", fallbackDate);
-        const startClock = normalizeClockInput(antiForgettingStartTimeInput?.value || "");
-        if (!startClock || !isValidClock(startClock)) {
-            window.showToast?.("提醒时间格式无效，请使用 HH:mm");
-            return;
-        }
-
-        const message = buildAntiForgettingNoticeMessage(startClock);
-        const copied = await copyTextToClipboard(message);
-        if (!copied) {
-            window.showToast?.("复制失败，请手动复制");
-            return;
-        }
-
-        if (typeof window.showCopiedContentToast === "function") {
-            window.showCopiedContentToast(true, message, "已复制抗遗忘通知：");
-        }
-
-        // 连续发送时自动递增 5 分钟，符合你的日常节奏。
-        const nextClock = addMinutesToClock(startClock, 5);
-        if (antiForgettingStartTimeInput) {
-            antiForgettingStartTimeInput.value = clockToDateTimeLocalValue(startDate, nextClock);
-        }
-        window.showToast?.("下一条提醒时间已自动 +5 分钟（" + nextClock + "）");
-    });
 
     mountDailyReviewBoard({
         isExcluded: (name) => commonFunctions.filterLegacyStudents([name]).length === 0,

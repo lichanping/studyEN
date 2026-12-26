@@ -7,6 +7,7 @@ export const MONITOR_OVERRIDES_STORAGE_KEY = 'anti-forgetting-monitor-overrides-
 export const REVIEW_SCHEDULE_STORAGE_KEY = 'anti-forgetting-review-schedule-v1';
 export const REVIEW_DURATION_STORAGE_KEY = 'anti-forgetting-review-duration-v1';
 export const DEFAULT_REVIEW_DURATION = 5;
+export const PRESET_TIMES_STORAGE_KEY = 'anti-forgetting-preset-times-v1';
 const REVIEW_SCHEDULE_KEEP_DAYS = 7;
 export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
 export const LXLL_PLATFORM_ID = 'lixiaolaila';
@@ -324,6 +325,29 @@ export function normalizeReviewDuration(value) {
     const text = String(value ?? '').trim();
     const minutes = /^\d+$/.test(text) ? Number(text) : NaN;
     return minutes >= 1 && minutes <= 180 ? minutes : DEFAULT_REVIEW_DURATION;
+}
+
+export function normalizePresetClock(value) {
+    const match = String(value ?? '').trim().match(/^(\d{2}):(\d{2})$/);
+    return match && Number(match[1]) <= 23 && Number(match[2]) <= 59 ? `${match[1]}:${match[2]}` : '';
+}
+
+export function setPresetTime(presets, key, clock) {
+    const next = { ...(presets && typeof presets === 'object' ? presets : {}) };
+    const normalized = normalizePresetClock(clock);
+    if (normalized) next[key] = normalized;
+    else delete next[key];
+    return next;
+}
+
+export function resolveReviewRowAction({ hasReview, preset, meetingConfigured, copiedClock, noReviewCopied }) {
+    if (!hasReview) {
+        return { action: 'copy-no-review', label: noReviewCopied ? '已复制 ✓' : '复制无复习', disabled: false, done: Boolean(noReviewCopied) };
+    }
+    if (!meetingConfigured) return { action: 'meeting-missing', label: '⚠️ 会议号未配置', disabled: true, done: false };
+    const disabled = !normalizePresetClock(preset);
+    if (copiedClock) return { action: 'copy-notice', label: `已复制 ✓ ${copiedClock}`, disabled, done: true };
+    return { action: 'copy-notice', label: disabled ? '先填预设' : '复制会议通知', disabled, done: false };
 }
 
 function clockToMinutes(clock) {

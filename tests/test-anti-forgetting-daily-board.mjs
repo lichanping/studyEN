@@ -181,25 +181,60 @@ test('无复习文案：抽成共用函数，原「今日无复习」按钮与�
     assert.ok(handler.includes('buildNoReviewReminderMessage()'));
 });
 
-test('排课页：新增今日抗遗忘面板，提醒时间和抗遗忘通知移入面板，原课时面板控件保留', () => {
+test('排课页：今日抗遗忘面板只保留标题行（含复习时长），删除不分平台的提醒时间和抗遗忘通知按钮', () => {
     const html = source('schedule.html');
     const panelStart = html.indexOf('id="dailyReviewBoard"');
     assert.ok(panelStart > 0, '应有 #dailyReviewBoard 面板');
     const panelEnd = html.indexOf('</section>', panelStart);
     const panel = html.slice(panelStart, panelEnd);
-    for (const id of ['antiForgettingStartTime', 'antiForgettingNotifyButton', 'dailyReviewRulesButton',
-        'dailyReviewEditListButton', 'dailyReviewRefreshButton', 'dailyReviewPlatformStatus', 'dailyReviewTable', 'dailyReviewDuration']) {
+    for (const id of ['dailyReviewRulesButton', 'dailyReviewEditListButton', 'dailyReviewRefreshButton',
+        'dailyReviewPlatformStatus', 'dailyReviewTable', 'dailyReviewDuration']) {
         assert.ok(panel.includes(`id="${id}"`), `面板内应包含 #${id}`);
     }
+    const head = panel.slice(panel.indexOf('daily-review-head'), panel.indexOf('</div>', panel.indexOf('daily-review-head')));
+    assert.ok(head.includes('id="dailyReviewDuration"'), '复习时长应在标题行');
+    for (const id of ['antiForgettingStartTime', 'antiForgettingNotifyButton']) {
+        assert.ok(!html.includes(id), `#${id} 应删除`);
+    }
+    assert.ok(!html.includes('buildAntiForgettingNoticeMessage'), '旧抗遗忘通知处理逻辑应删除');
     const quotaStart = html.indexOf('课时余额检查');
     const quotaPanel = html.slice(quotaStart, html.indexOf('</section>', quotaStart));
-    assert.ok(!quotaPanel.includes('antiForgettingNotifyButton'), '抗遗忘通知不应再留在课时余额检查面板');
     for (const id of ['salaryPeriodType', 'generateScheduleSalaryButton', 'viewTotalHoursButton', 'platformSelect', 'setupLxLoginButton']) {
         assert.ok(quotaPanel.includes(`id="${id}"`), `课时余额检查面板应保留 #${id}`);
     }
     assert.ok(panelStart > html.indexOf('课时余额检查'), '今日抗遗忘面板应位于课时余额检查下方');
     assert.match(html, /import \{[^}]*mountDailyReviewBoard[^}]*\} from '\.\/anti-forgetting-daily-board-ui\.mjs\?v=[\w-]+'/);
-    assert.match(html, /buildReviewNoticeMessage\(clock,/, '原抗遗忘通知应复用同一份文案');
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.ok(!ui.includes('antiForgettingStartTime'), '看板不再读取提醒时间');
+    assert.match(ui, /data-action="preset-time"/, '表格应有预设时间输入');
+});
+
+test('预设时间：只接受 HH:mm（00:00–23:59），按「学员|平台」保存，清空即删除，不改原对象', () => {
+    assert.equal(board.PRESET_TIMES_STORAGE_KEY, 'anti-forgetting-preset-times-v1');
+    assert.equal(board.normalizePresetClock('21:30'), '21:30');
+    assert.equal(board.normalizePresetClock(' 09:05 '), '09:05');
+    for (const bad of [null, undefined, '', '9:30', '24:00', '12:60', 'abc', '2026-12-26T21:30']) {
+        assert.equal(board.normalizePresetClock(bad), '', `非法值 ${bad} 应视为未设置`);
+    }
+    const original = { '何浩然|lixiaolaila': '19:30' };
+    const next = board.setPresetTime(original, '李启晨|baifendii', '21:30');
+    assert.deepEqual(next, { '何浩然|lixiaolaila': '19:30', '李启晨|baifendii': '21:30' });
+    assert.deepEqual(original, { '何浩然|lixiaolaila': '19:30' });
+    assert.deepEqual(board.setPresetTime(next, '何浩然|lixiaolaila', ''), { '李启晨|baifendii': '21:30' });
+    assert.deepEqual(board.setPresetTime(null, 'a|b', 'bad'), {});
+});
+
+test('行操作按钮：有复习用预设复制会议通知，没预设置灰「先填预设」；无复习不需要预设', () => {
+    const resolve = (overrides) => board.resolveReviewRowAction({
+        hasReview: true, preset: '21:30', meetingConfigured: true, copiedClock: '', noReviewCopied: false, ...overrides
+    });
+    assert.deepEqual(resolve(), { action: 'copy-notice', label: '复制会议通知', disabled: false, done: false });
+    assert.deepEqual(resolve({ copiedClock: '21:30' }), { action: 'copy-notice', label: '已复制 ✓ 21:30', disabled: false, done: true });
+    assert.deepEqual(resolve({ preset: '' }), { action: 'copy-notice', label: '先填预设', disabled: true, done: false });
+    assert.deepEqual(resolve({ preset: '', copiedClock: '20:00' }), { action: 'copy-notice', label: '已复制 ✓ 20:00', disabled: true, done: true });
+    assert.deepEqual(resolve({ meetingConfigured: false }), { action: 'meeting-missing', label: '⚠️ 会议号未配置', disabled: true, done: false });
+    assert.deepEqual(resolve({ hasReview: false, preset: '' }), { action: 'copy-no-review', label: '复制无复习', disabled: false, done: false });
+    assert.deepEqual(resolve({ hasReview: false, noReviewCopied: true }), { action: 'copy-no-review', label: '已复制 ✓', disabled: false, done: true });
 });
 
 const ts = (year, month, day) => new Date(year, month - 1, day).getTime();
