@@ -1,6 +1,155 @@
 {
-  "generatedAt": "2026-09-03T05:07:53.313Z",
+  "generatedAt": "2026-12-26T16:03:32.213Z",
   "albums": [
+    {
+      "id": "adv20",
+      "title": "高级中阶阅读20篇",
+      "abbr": "R20",
+      "folder": "user_data/!【5.0】【高级】-中阶-阅读20篇",
+      "count": 20,
+      "articles": [
+        {
+          "album": "adv20",
+          "title": "Chapter 1 Jiang Tai Gong’s Fishing Wisdom- A Symbol of Chinese Philosophy（姜太公钓鱼：中国哲学的象征）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 1 Jiang Tai Gong’s Fishing Wisdom- A Symbol of Chinese Philosophy（姜太公钓鱼：中国哲学的象征）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 1 Jiang Tai Gong’s Fishing Wisdom- A Symbol of Chinese Philosophy（姜太公钓鱼：中国哲学的象征）.mp3",
+          "order": 1
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 2 The Power of Gratitude- A Lesson from a Job Interview（感恩的力量：面试中的一课）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 2 The Power of Gratitude- A Lesson from a Job Interview（感恩的力量：面试中的一课）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 2 The Power of Gratitude- A Lesson from a Job Interview（感恩的力量：面试中的一课）.mp3",
+          "order": 2
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 3 A Boy and the Puppy- Empathy Beyond Imperfections（男孩与小狗：超越残缺的共情）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 3 A Boy and the Puppy- Empathy Beyond Imperfections（男孩与小狗：超越残缺的共情）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 3 A Boy and the Puppy- Empathy Beyond Imperfections（男孩与小狗：超越残缺的共情）.mp3",
+          "order": 3
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 4 Driver’s Education in America- Structure and Safety（美国驾驶教育：体系与安全）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 4 Driver’s Education in America- Structure and Safety（美国驾驶教育：体系与安全）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 4 Driver’s Education in America- Structure and Safety（美国驾驶教育：体系与安全）.mp3",
+          "order": 4
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 5 Jiang Danni’s Journey- Volunteerism as a Lifelong Mission（江丹妮的旅程：终身志愿事业）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 5 Jiang Danni’s Journey- Volunteerism as a Lifelong Mission（江丹妮的旅程：终身志愿事业）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 5 Jiang Danni’s Journey- Volunteerism as a Lifelong Mission（江丹妮的旅程：终身志愿事业）.mp3",
+          "order": 5
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 6 Self-Cleaning Clothes- A Revolutionary Breakthrough in Textile Technology（自清洁衣物：纺织技术的革命性突破）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 6 Self-Cleaning Clothes- A Revolutionary Breakthrough in Textile Technology（自清洁衣物：纺织技术的革命性突破）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 6 Self-Cleaning Clothes- A Revolutionary Breakthrough in Textile Technology（自清洁衣物：纺织技术的革命性突破）.mp3",
+          "order": 6
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 7 The Rise of Chinese Brands- From Local Preference to Global Influence（中国品牌崛起：从本土偏好到全球影响）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 7 The Rise of Chinese Brands- From Local Preference to Global Influence（中国品牌崛起：从本土偏好到全球影响）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 7 The Rise of Chinese Brands- From Local Preference to Global Influence（中国品牌崛起：从本土偏好到全球影响）.mp3",
+          "order": 7
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 8 Sleep Deprivation in Chinese Students- Challenges and Solutions（中国学生睡眠不足：挑战与应对）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 8 Sleep Deprivation in Chinese Students- Challenges and Solutions（中国学生睡眠不足：挑战与应对）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 8 Sleep Deprivation in Chinese Students- Challenges and Solutions（中国学生睡眠不足：挑战与应对）.mp3",
+          "order": 8
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 9 An Act of Kindness- The Great Man and the Farmer（善举的力量：伟人与农夫的故事）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 9 An Act of Kindness- The Great Man and the Farmer（善举的力量：伟人与农夫的故事）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 9 An Act of Kindness- The Great Man and the Farmer（善举的力量：伟人与农夫的故事）.mp3",
+          "order": 9
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 10 The Dragon in Chinese Culture- Symbolism and Legacy（中国文化中的龙：象征与传承）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 10 The Dragon in Chinese Culture- Symbolism and Legacy（中国文化中的龙：象征与传承）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 10 The Dragon in Chinese Culture- Symbolism and Legacy（中国文化中的龙：象征与传承）.mp3",
+          "order": 10
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 11 Roommate Conflict and Resolution（室友冲突与和解）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 11 Roommate Conflict and Resolution（室友冲突与和解）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 11 Roommate Conflict and Resolution（室友冲突与和解）.mp3",
+          "order": 11
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 12 Light Sleep Boosts Creativity（浅睡增强创造力）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 12 Light Sleep Boosts Creativity（浅睡增强创造力）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 12 Light Sleep Boosts Creativity（浅睡增强创造力）.mp3",
+          "order": 12
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 13 The Silk Road and Its Legacy（丝绸之路及其遗产）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 13 The Silk Road and Its Legacy（丝绸之路及其遗产）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 13 The Silk Road and Its Legacy（丝绸之路及其遗产）.mp3",
+          "order": 13
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 14 Knowing Yourself with the Johari Window（用乔哈里窗认识自我）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 14 Knowing Yourself with the Johari Window（用乔哈里窗认识自我）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 14 Knowing Yourself with the Johari Window（用乔哈里窗认识自我）.mp3",
+          "order": 14
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 15 The Three Names of Ancient Chinese（古代中国人的三个名字）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 15 The Three Names of Ancient Chinese（古代中国人的三个名字）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 15 The Three Names of Ancient Chinese（古代中国人的三个名字）.mp3",
+          "order": 15
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 16 Helping Children Navigate Shyness（ 帮助孩子应对害羞）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 16 Helping Children Navigate Shyness（ 帮助孩子应对害羞）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 16 Helping Children Navigate Shyness（ 帮助孩子应对害羞）.mp3",
+          "order": 16
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 17 Warm Showers Improve Sleep Quality（温水澡提升睡眠质量）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 17 Warm Showers Improve Sleep Quality（温水澡提升睡眠质量）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 17 Warm Showers Improve Sleep Quality（温水澡提升睡眠质量）.mp3",
+          "order": 17
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 18 Iconic Palaces of Europe（欧洲标志性宫殿）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 18 Iconic Palaces of Europe（欧洲标志性宫殿）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 18 Iconic Palaces of Europe（欧洲标志性宫殿）.mp3",
+          "order": 18
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 19 Cultural Insights from a Speech Competition（演讲比赛中的文化洞察）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 19 Cultural Insights from a Speech Competition（演讲比赛中的文化洞察）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 19 Cultural Insights from a Speech Competition（演讲比赛中的文化洞察）.mp3",
+          "order": 19
+        },
+        {
+          "album": "adv20",
+          "title": "Chapter 20 A Friend's Sacrifice and Regret（朋友的牺牲与悔恨）",
+          "textPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/Chapter 20 A Friend's Sacrifice and Regret（朋友的牺牲与悔恨）.txt",
+          "audioPath": "user_data/!【5.0】【高级】-中阶-阅读20篇/audio/Chapter 20 A Friend's Sacrifice and Regret（朋友的牺牲与悔恨）.mp3",
+          "order": 20
+        }
+      ]
+    },
     {
       "id": "mid50",
       "title": "中阶阅读50篇",

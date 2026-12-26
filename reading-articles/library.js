@@ -1,5 +1,11 @@
 const ALBUM_CONFIG = [
     {
+        id: "adv20",
+        abbr: "R20",
+        title: "高级中阶阅读20篇",
+        folder: "user_data/!【5.0】【高级】-中阶-阅读20篇",
+    },
+    {
         id: "mid50",
         abbr: "R50",
         title: "中阶阅读50篇",
