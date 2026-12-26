@@ -1156,7 +1156,8 @@
         .daily-review-table tr.daily-review-group-start td { border-top: 3px solid var(--line); }
         .daily-review-name { font-weight: 700; white-space: nowrap; }
         .daily-review-sources { color: var(--subtle); font-size: 13px; }
-        .daily-review-hit { display: inline-block; margin-right: 12px; white-space: nowrap; }
+        .daily-review-hit { display: inline-flex; flex-wrap: wrap; align-items: center; margin-right: 12px; }
+        .daily-review-hit > * { white-space: nowrap; }
         .daily-review-hit.uncounted .daily-review-hit-label { text-decoration: line-through; opacity: 0.7; }
         .daily-review-tag.warn { background: var(--quota-warning-bg); color: var(--action-cancel-text); }
         .daily-review-tag.info { background: var(--action-notice-bg); color: var(--action-notice-text); }
@@ -1189,6 +1190,15 @@
         .daily-review-danger { color: var(--quota-danger-text); border-color: var(--quota-danger-text); background: var(--quota-danger-bg); }
         .daily-review-link { border: none; background: none; color: var(--action-notice-text); text-decoration: underline; cursor: pointer; padding: 0 4px; }
         .daily-review-removed-item { margin-right: 12px; }
+        @media (max-width: 900px) {
+            .daily-review-table th, .daily-review-table td { padding: 6px; }
+            .daily-review-copy { padding: 5px 6px; }
+        }
+        @media (max-width: 680px) {
+            .daily-review-table { font-size: 13px; }
+            .daily-review-name, .daily-review-status { white-space: normal; word-break: keep-all; }
+            .daily-review-platform { padding: 1px 4px; }
+        }
     </style>
 </head>
 <body>
