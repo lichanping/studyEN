@@ -4,6 +4,10 @@ export const PLATFORM_ORDER = Object.freeze(['lixiaolaila', 'baifendii', 'maisui
 export const PLACEHOLDER_PLATFORMS = Object.freeze(['maisuiyingyu', 'zhixiaoyi']);
 export const REVIEW_RULES_STORAGE_KEY = 'anti-forgetting-review-rules-v1';
 export const MONITOR_OVERRIDES_STORAGE_KEY = 'anti-forgetting-monitor-overrides-v1';
+export const REVIEW_SCHEDULE_STORAGE_KEY = 'anti-forgetting-review-schedule-v1';
+export const REVIEW_DURATION_STORAGE_KEY = 'anti-forgetting-review-duration-v1';
+export const DEFAULT_REVIEW_DURATION = 5;
+const REVIEW_SCHEDULE_KEEP_DAYS = 7;
 export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
 export const LXLL_PLATFORM_ID = 'lixiaolaila';
 
@@ -314,4 +318,68 @@ export function addMinutesToClock(clock, deltaMinutes) {
     const [hours, minutes] = String(clock || '').split(':').map(Number);
     const total = (((hours * 60 + minutes + deltaMinutes) % 1440) + 1440) % 1440;
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function normalizeReviewDuration(value) {
+    const text = String(value ?? '').trim();
+    const minutes = /^\d+$/.test(text) ? Number(text) : NaN;
+    return minutes >= 1 && minutes <= 180 ? minutes : DEFAULT_REVIEW_DURATION;
+}
+
+function clockToMinutes(clock) {
+    const match = String(clock || '').match(/^(\d{1,2}):(\d{2})$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+}
+
+// 记录按「提醒日期 → 学员键」存放；写入时顺带清掉 7 天前的记录，避免无限增长。
+export function upsertScheduledReview(schedule, date, review) {
+    const cutoff = parseYmd(date);
+    const next = {};
+    Object.entries(schedule && typeof schedule === 'object' ? schedule : {}).forEach(([day, reviews]) => {
+        const parsed = parseYmd(day);
+        if (parsed && cutoff && (cutoff.utc - parsed.utc) / DAY_MS <= REVIEW_SCHEDULE_KEEP_DAYS) next[day] = { ...reviews };
+    });
+    next[date] = { ...(next[date] || {}), [review.key]: { ...review } };
+    return next;
+}
+
+export function removeScheduledReview(schedule, date, key) {
+    const reviews = { ...(schedule?.[date] || {}) };
+    delete reviews[key];
+    const next = { ...(schedule || {}), [date]: reviews };
+    if (Object.keys(reviews).length === 0) delete next[date];
+    return next;
+}
+
+export function listScheduledReviews(schedule, date) {
+    return Object.entries(schedule?.[date] || {})
+        .map(([key, review]) => ({ ...review, key }))
+        .sort((left, right) => clockToMinutes(left.clock) - clockToMinutes(right.clock) || String(left.name).localeCompare(String(right.name), 'zh-CN'));
+}
+
+export function summarizeScheduledReviews(reviews) {
+    return { students: reviews.length, books: reviews.reduce((sum, review) => sum + (Number(review.books) || 0), 0) };
+}
+
+// lessons 为课表现有顺序（有效正课按时间在前，请假/停排在后）；返回每张抗遗忘卡片应插在第几行之前及冲突的正课。
+export function planReviewCards(lessons, reviews) {
+    const activeLessons = lessons.map((lesson, index) => {
+        const start = clockToMinutes(lesson.start);
+        const rawEnd = clockToMinutes(lesson.end);
+        return { ...lesson, index, startMinutes: start, endMinutes: rawEnd <= start ? rawEnd + 1440 : rawEnd };
+    }).filter((lesson) => lesson.active && Number.isFinite(lesson.startMinutes) && Number.isFinite(lesson.endMinutes));
+    const firstInactiveIndex = lessons.findIndex((lesson) => !lesson.active);
+    const tailIndex = firstInactiveIndex === -1 ? lessons.length : firstInactiveIndex;
+
+    return [...reviews].sort((left, right) => clockToMinutes(left.clock) - clockToMinutes(right.clock)).map((review) => {
+        const start = clockToMinutes(review.clock);
+        const end = start + normalizeReviewDuration(review.duration);
+        const conflict = activeLessons.find((lesson) => start < lesson.endMinutes && lesson.startMinutes < end);
+        return {
+            review,
+            beforeIndex: activeLessons.find((lesson) => lesson.startMinutes > start)?.index ?? tailIndex,
+            end: addMinutesToClock(review.clock, normalizeReviewDuration(review.duration)),
+            conflict: conflict ? { student: conflict.student, start: conflict.start, end: conflict.end } : null
+        };
+    });
 }
