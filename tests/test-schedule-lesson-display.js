@@ -46,6 +46,7 @@ function testScheduleHtmlUsesCompactLessons() {
     assert.match(refreshBody, /display\.formatLocalYmd\(now\)/);
     assert.match(html, /setInterval\(\(\) => refreshLessonDisplay\([^)]*\), 60 \* 1000\)/, "每分钟刷新已过/下一节");
     assert.match(html, /\.class-item\.lesson-done:not\(\.expanded\) > \.class-main/, "收起时隐藏完整行和按钮");
+    assert.match(html, /\.class-item\.lesson-next > \.class-main \{[^}]*flex-wrap: wrap/, "下一节标签不应把结束时间挤出卡片");
 }
 
 testLessonDisplay();
