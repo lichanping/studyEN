@@ -13,6 +13,9 @@ import {
     markNoReviewCopied,
     isNoReviewCopied,
     resolveReviewTimeCell,
+    BOARD_COLLAPSED_STORAGE_KEY,
+    countPendingActions,
+    resolveBoardCollapsed,
     normalizeReviewDuration,
     normalizePresetClock,
     setPresetTime,
@@ -35,7 +38,7 @@ import {
     buildDailyReview,
     formatReviewHit,
     buildReviewNoticeMessage
-} from './anti-forgetting-daily-board.mjs?v=20261227-3';
+} from './anti-forgetting-daily-board.mjs?v=20261227-4';
 
 export { buildReviewNoticeMessage };
 
@@ -128,6 +131,9 @@ export function mountDailyReviewBoard({
     const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
     let currentRows = [];
     let currentLessons = [];
+    let currentSummary = null;
+    let autoCollapse = true;
+    const toggleButton = document.getElementById('dailyReviewToggle');
     let lxllResult = null;
 
     const platformName = (platformId) => meetingConfig?.getPlatformDisplayName?.(platformId) || platformId;
@@ -177,13 +183,30 @@ export function mountDailyReviewBoard({
         return merged;
     }
 
+    function getPendingCount(date) {
+        return countPendingActions(currentRows.map((row) => getRowState(row, date)));
+    }
+
+    function applyCollapsed(collapsed) {
+        board.classList.toggle('collapsed', collapsed);
+        if (toggleButton) {
+            toggleButton.textContent = collapsed ? '▸' : '▾';
+            toggleButton.setAttribute('aria-expanded', String(!collapsed));
+        }
+    }
+
     function renderSummary(date, summary) {
         const [year, month, day] = date.split('-').map(Number);
         const weekday = WEEKDAYS.charAt(new Date(year, month - 1, day).getDay());
+        const pending = getPendingCount(date);
         summaryEl.innerHTML = `
             <span class="pill">${date.slice(5)} 周${weekday}</span>
+            ${pending ? `<span class="pill daily-review-pending">待处理 ${pending}</span>` : '<span class="pill daily-review-pill-ok">全部处理完 ✓</span>'}
             <span class="pill daily-review-pill-ok">有复习 ${summary.reviewStudents} 人 · 共 ${summary.books} 册</span>
             <span class="pill">无复习 ${summary.noReviewStudents} 人</span>`;
+        if (autoCollapse) {
+            applyCollapsed(resolveBoardCollapsed({ stored: readJson(storage, BOARD_COLLAPSED_STORAGE_KEY), date, pending }));
+        }
         sourceEl.textContent = `名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${summary.total} 人`;
     }
 
@@ -223,8 +246,8 @@ export function mountDailyReviewBoard({
         return `<span class="daily-review-platform platform-${escapeHtml(platformId)}">${escapeHtml(platformName(platformId))}</span>`;
     }
 
-    function renderAction(row, date) {
-        const state = resolveReviewRowAction({
+    function getRowState(row, date) {
+        return resolveReviewRowAction({
             hasReview: row.hasReview,
             preset: loadPresets()[row.key],
             meetingConfigured: Boolean(meetingConfig.getAntiForgettingMeetingIdByPlatform(row.platform)),
@@ -232,6 +255,10 @@ export function mountDailyReviewBoard({
             noReviewCopied: isNoReviewCopied(loadNoReviewCopied(), date, row.key),
             afterLessonClock: getAfterLessonClock(row)
         });
+    }
+
+    function renderAction(row, date) {
+        const state = getRowState(row, date);
         if (state.action === 'meeting-missing') return `<span class="daily-review-status warn">${state.label}</span>`;
         if (state.action === 'after-lesson' || state.action === 'lesson-day') {
             return `<span class="daily-review-lesson-mark ${state.action}">${escapeHtml(state.label)}</span>`;
@@ -361,6 +388,7 @@ export function mountDailyReviewBoard({
             platformReviews: lxllResult ? { [LXLL_PLATFORM_ID]: lxllResult } : undefined
         });
         currentRows = rows;
+        currentSummary = summary;
         renderSummary(date, summary);
         renderPlatformStatus(rows, summary, lxllResult);
         renderTable(rows, date);
@@ -513,8 +541,13 @@ export function mountDailyReviewBoard({
         if (!button || !board.contains(button)) return;
         const action = button.dataset.action || button.id;
         const row = currentRows.find((item) => item.key === button.dataset.key);
+        autoCollapse = false;
 
-        if (action === 'copy-notice' || action === 'copy-no-review') {
+        if (action === 'dailyReviewToggle') {
+            const collapsed = !board.classList.contains('collapsed');
+            applyCollapsed(collapsed);
+            storage.setItem(BOARD_COLLAPSED_STORAGE_KEY, JSON.stringify({ date: getTargetDate(), collapsed }));
+        } else if (action === 'copy-notice' || action === 'copy-no-review') {
             if (row) copyForRow(row, action);
         } else if (action === 'dailyReviewRefreshButton') {
             lxllResult = null;
@@ -563,6 +596,8 @@ export function mountDailyReviewBoard({
         const row = currentRows.find((item) => item.key === key);
         const cell = input.closest('tr')?.querySelector('.daily-review-action');
         if (row && cell) cell.innerHTML = renderAction(row, getTargetDate());
+        autoCollapse = false;
+        if (currentSummary) renderSummary(getTargetDate(), currentSummary);
     });
     if (durationInput) {
         durationInput.value = String(normalizeReviewDuration(storage.getItem(REVIEW_DURATION_STORAGE_KEY)));

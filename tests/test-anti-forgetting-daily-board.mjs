@@ -487,3 +487,39 @@ test('复习时间列：只有「有复习+有正课」显示课后时间；有�
     assert.deepEqual(board.resolveReviewTimeCell({ hasReview: false, afterLessonClock: '11:00', preset: '' }), { mode: 'preset', preset: '' });
     assert.deepEqual(board.resolveReviewTimeCell({ hasReview: true, afterLessonClock: '', preset: '9:00' }), { mode: 'preset', preset: '' });
 });
+
+test('待处理计数：只数还没复制的「复制会议通知 / 复制无复习 / 先填预设」，已复制和有正课的不算', () => {
+    const states = [
+        { action: 'copy-notice', done: false, disabled: false },
+        { action: 'copy-notice', done: false, disabled: true },
+        { action: 'copy-no-review', done: false, disabled: false },
+        { action: 'copy-notice', done: true, disabled: false },
+        { action: 'copy-no-review', done: true, disabled: false },
+        { action: 'after-lesson', done: false, disabled: true },
+        { action: 'lesson-day', done: false, disabled: true },
+        { action: 'meeting-missing', done: false, disabled: true }
+    ];
+    assert.equal(board.countPendingActions(states), 3);
+    assert.equal(board.countPendingActions([]), 0);
+});
+
+test('看板折叠：当天手动选择优先；没选过（或是前一天的选择）则有待处理展开、没有就收起', () => {
+    const resolve = (stored, pending) => board.resolveBoardCollapsed({ stored, date: '2026-12-27', pending });
+    assert.equal(board.BOARD_COLLAPSED_STORAGE_KEY, 'anti-forgetting-board-collapsed-v1');
+    assert.equal(resolve(null, 2), false);
+    assert.equal(resolve(null, 0), true);
+    assert.equal(resolve({ date: '2026-12-27', collapsed: true }, 2), true);
+    assert.equal(resolve({ date: '2026-12-27', collapsed: false }, 0), false);
+    assert.equal(resolve({ date: '2026-12-26', collapsed: true }, 2), false, '前一天的选择不沿用');
+});
+
+test('排课页：抗遗忘看板有折叠按钮和正文容器；同步密钥默认收起成一行', () => {
+    const html = source('schedule.html');
+    const panel = html.slice(html.indexOf('id="dailyReviewBoard"'), html.indexOf('</section>', html.indexOf('id="dailyReviewBoard"')));
+    assert.match(panel, /id="dailyReviewToggle"[^>]*aria-expanded/);
+    const body = panel.slice(panel.indexOf('id="dailyReviewBody"'));
+    for (const id of ['dailyReviewSourceText', 'dailyReviewPlatformStatus', 'dailyReviewRulesEditor', 'dailyReviewListEditor', 'dailyReviewTable']) {
+        assert.ok(body.includes(`id="${id}"`), `#${id} 应在可折叠正文里`);
+    }
+    assert.match(html, /<details class="sync-bar" id="syncBar">\s*<summary[^>]*>🔑 跨设备同步<\/summary>/);
+});

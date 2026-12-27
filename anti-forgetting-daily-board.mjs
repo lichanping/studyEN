@@ -9,6 +9,7 @@ export const REVIEW_DURATION_STORAGE_KEY = 'anti-forgetting-review-duration-v1';
 export const DEFAULT_REVIEW_DURATION = 5;
 export const PRESET_TIMES_STORAGE_KEY = 'anti-forgetting-preset-times-v1';
 export const NO_REVIEW_COPIED_STORAGE_KEY = 'anti-forgetting-no-review-copied-v1';
+export const BOARD_COLLAPSED_STORAGE_KEY = 'anti-forgetting-board-collapsed-v1';
 const REVIEW_SCHEDULE_KEEP_DAYS = 7;
 export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
 export const LXLL_PLATFORM_ID = 'lixiaolaila';
@@ -459,4 +460,14 @@ export function resolveReviewTimeCell({ hasReview, afterLessonClock, preset }) {
     return hasReview && afterLessonClock
         ? { mode: 'after-lesson', clock: afterLessonClock, preset: normalizedPreset }
         : { mode: 'preset', preset: normalizedPreset };
+}
+
+export function countPendingActions(states) {
+    return (Array.isArray(states) ? states : [])
+        .filter((state) => !state.done && (state.action === 'copy-notice' || state.action === 'copy-no-review')).length;
+}
+
+export function resolveBoardCollapsed({ stored, date, pending }) {
+    if (stored && stored.date === date && typeof stored.collapsed === 'boolean') return stored.collapsed;
+    return pending === 0;
 }
