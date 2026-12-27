@@ -415,18 +415,23 @@ export function planReviewCards(lessons, reviews) {
     });
 }
 
-export function findAfterLessonClock(lessons, name, normalizeName = (value) => String(value || '').trim()) {
+export function findAfterLessonIndex(lessons, name, normalizeName = (value) => String(value || '').trim()) {
     const target = normalizeName(name);
     let latest = null;
-    (Array.isArray(lessons) ? lessons : []).forEach((lesson) => {
+    (Array.isArray(lessons) ? lessons : []).forEach((lesson, index) => {
         if (!lesson.active || normalizeName(lesson.student) !== target) return;
         const start = clockToMinutes(lesson.start);
         const end = clockToMinutes(lesson.end);
         if (!Number.isFinite(start) || !Number.isFinite(end)) return;
         const endMinutes = end <= start ? end + 1440 : end;
-        if (!latest || endMinutes > latest.endMinutes) latest = { endMinutes, clock: lesson.end };
+        if (!latest || endMinutes > latest.endMinutes) latest = { endMinutes, index };
     });
-    return latest ? latest.clock : '';
+    return latest ? latest.index : -1;
+}
+
+export function findAfterLessonClock(lessons, name, normalizeName) {
+    const index = findAfterLessonIndex(lessons, name, normalizeName);
+    return index === -1 ? '' : lessons[index].end;
 }
 
 export function buildAfterLessonReviews({ rows, lessons, copiedKeys = [], duration, normalizeName }) {
