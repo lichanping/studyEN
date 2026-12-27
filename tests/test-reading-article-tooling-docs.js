@@ -19,6 +19,12 @@ function testPrepareArticleFetcherShouldBeDocumentedAndReusable() {
     assert.ok(help.includes("--output-folder"), "help should document output folder option");
 }
 
+function testHtmlToTextShouldStripZeroWidthCharacters() {
+    const { htmlToText } = require("../scripts/fetch_course_prepare_articles.js");
+    const html = "<p>第一段\u200b段落大意：</p><p>\u200b短语总结：\ufeff</p><p>come\u200c to\u200d mind\u2060</p>";
+    assert.strictEqual(htmlToText(html), "第一段段落大意：\n短语总结：\ncome to mind");
+}
+
 function testReadmeShouldDescribeTxtAndMp3GenerationCommands() {
     const readme = readWorkspaceFile("README.md");
     assert.ok(
@@ -42,6 +48,7 @@ function testReadmeShouldDescribeTxtAndMp3GenerationCommands() {
 function run() {
     testPrepareArticleFetcherShouldBeDocumentedAndReusable();
     testReadmeShouldDescribeTxtAndMp3GenerationCommands();
+    testHtmlToTextShouldStripZeroWidthCharacters();
     console.log("test-reading-article-tooling-docs passed");
 }
 

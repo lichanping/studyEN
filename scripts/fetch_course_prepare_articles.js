@@ -117,6 +117,7 @@ function htmlToText(html) {
         .replace(/<\/p\s*>/gi, "\n")
         .replace(/<\/div\s*>/gi, "\n")
         .replace(/<[^>]+>/g, ""))
+        .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
         .replace(/\r/g, "")
         .replace(/[ \t]+\n/g, "\n")
         .replace(/\n[ \t]+/g, "\n")
