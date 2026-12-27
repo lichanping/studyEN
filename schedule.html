@@ -1147,6 +1147,14 @@
         .daily-review-panel { border: 2px solid var(--primary-btn-border); }
         .daily-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
         .daily-review-head .appointment-title { margin: 0; }
+        .daily-review-head .daily-review-toggle { border: none; background: transparent; padding: 0 2px; font-size: 18px; line-height: 1; cursor: pointer; color: var(--subtle); }
+        .daily-review-pending { background: var(--primary-btn-bg); color: var(--primary-btn-text); border: 1px solid var(--primary-btn-border); }
+        .daily-review-panel.collapsed .daily-review-head { margin-bottom: 0; }
+        .daily-review-panel.collapsed .daily-review-head > .daily-review-duration-field,
+        .daily-review-panel.collapsed .daily-review-head > button:not(.daily-review-toggle),
+        .daily-review-panel.collapsed #dailyReviewBody { display: none; }
+        .sync-bar > .sync-summary { flex-basis: 100%; cursor: pointer; font-weight: 600; color: var(--subtle); }
+        .sync-bar:not([open]) { padding-top: 6px; padding-bottom: 6px; }
         .daily-review-summary { display: inline-flex; flex-wrap: wrap; gap: 8px; }
         .daily-review-pill-ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
         .daily-review-spacer { flex: 1; }
@@ -1176,7 +1184,9 @@
         .daily-review-status.none { background: var(--chip); color: var(--pill-text); }
         .daily-review-status.warn { background: var(--quota-warning-bg); color: var(--action-cancel-text); }
         .daily-review-copy { font-size: 13px; padding: 6px 10px; }
-        .daily-review-copy.done { color: var(--status-ok-text); border-color: var(--action-restore-border); background: var(--status-ok-bg); }
+        .daily-review-copy.todo { border: 1px solid var(--primary-btn-border); background: var(--primary-btn-bg); color: var(--primary-btn-text); font-weight: 700; }
+        .daily-review-copy.done, .daily-review-lesson-mark { border: 1px solid transparent; background: transparent; color: var(--subtle); font-weight: 600; box-shadow: none; }
+        .daily-review-copy.need-preset { border: 1px dashed var(--action-cancel-text); background: var(--quota-warning-bg); color: var(--action-cancel-text); }
         .daily-review-editor { margin-top: 12px; padding: 12px; border: 1px dashed var(--primary-btn-border); border-radius: 10px; background: var(--surface); }
         .daily-review-editor button, .daily-review-editor input, .daily-review-editor select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: var(--card); color: var(--text); font-weight: 600; cursor: pointer; }
         .daily-review-editor input { cursor: text; font-weight: 400; }
@@ -1194,7 +1204,12 @@
         .daily-review-duration { width: 64px; }
         .daily-review-preset { width: 104px; padding: 4px 6px; border: 1px dashed var(--line); border-radius: 6px; background: var(--surface); color: var(--subtle); font: inherit; font-size: 13px; }
         .daily-review-preset.set { border: 1px solid rgba(122, 79, 160, 0.5); background: rgba(122, 79, 160, 0.10); color: #7a4fa0; font-weight: 700; }
-        .daily-review-copy:disabled { cursor: not-allowed; opacity: 0.6; border-style: dashed; }
+        .daily-review-after, .daily-review-after-tag { display: inline-block; padding: 2px 7px; border-radius: 6px; border: 1px solid #9fb2c6; background: #dce4ec; color: #2f5d82; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+        .daily-review-after-tag { padding: 1px 6px; font-size: 12px; }
+        .daily-review-preset-sub { display: block; margin-top: 2px; color: var(--subtle); font-size: 11.5px; text-decoration: line-through; }
+        .daily-review-lesson-mark { display: inline-block; padding: 5px 8px; font-size: 12.5px; white-space: nowrap; }
+        .class-item.daily-review-schedule-card.after-lesson { background: rgba(77, 124, 196, 0.08); border-color: rgba(77, 124, 196, 0.45); }
+        .daily-review-copy:disabled { cursor: not-allowed; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.10); border: 1px dashed rgba(122, 79, 160, 0.5); }
         .class-item.daily-review-schedule-card { align-items: center; }
         .daily-review-schedule-card .class-main { flex: 1 1 auto; width: auto; flex-wrap: wrap; overflow: visible; }
@@ -1204,6 +1219,7 @@
         .daily-review-title-pill { margin-left: 8px; white-space: nowrap; background: rgba(122, 79, 160, 0.14); color: #7a4fa0; }
         @media (prefers-color-scheme: dark) {
             .daily-review-title-pill, .daily-review-preset.set { color: #d3b8ec; }
+            .daily-review-after, .daily-review-after-tag { background: rgba(77, 124, 196, 0.22); color: #b9cdea; border-color: rgba(77, 124, 196, 0.6); }
         }
         @media (max-width: 900px) {
             .daily-review-table th, .daily-review-table td { padding: 6px; }
@@ -1282,6 +1298,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 
     <section class="panel daily-review-panel" id="dailyReviewBoard">
         <div class="daily-review-head controls">
+            <button id="dailyReviewToggle" class="daily-review-toggle" type="button" aria-expanded="true" aria-controls="dailyReviewBody" title="折叠/展开">▾</button>
             <h2 class="appointment-title">今日抗遗忘</h2>
             <span id="dailyReviewSummary" class="daily-review-summary"></span>
             <label class="daily-review-duration-field" for="dailyReviewDuration">复习时长
@@ -1291,11 +1308,13 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <button id="dailyReviewEditListButton" type="button">编辑名单</button>
             <button id="dailyReviewRefreshButton" type="button">刷新</button>
         </div>
-        <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
-        <div id="dailyReviewPlatformStatus" class="hint daily-review-source" hidden></div>
-        <div id="dailyReviewRulesEditor" class="daily-review-editor" hidden></div>
-        <div id="dailyReviewListEditor" class="daily-review-editor" hidden></div>
-        <div id="dailyReviewTable"></div>
+        <div id="dailyReviewBody">
+            <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
+            <div id="dailyReviewPlatformStatus" class="hint daily-review-source" hidden></div>
+            <div id="dailyReviewRulesEditor" class="daily-review-editor" hidden></div>
+            <div id="dailyReviewListEditor" class="daily-review-editor" hidden></div>
+            <div id="dailyReviewTable"></div>
+        </div>
     </section>
 
     <section class="panel">
@@ -1306,7 +1325,8 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <span id="dailyTotal" class="pill"></span>
         </div>
         <div class="hint" style="margin-top: 8px;">今天/明天每节课可标记请假，状态会同步体现在当周视图。</div>
-        <div class="sync-bar" id="syncBar">
+        <details class="sync-bar" id="syncBar">
+            <summary class="sync-summary">🔑 跨设备同步</summary>
             <label for="syncKeyInput">🔑 同步密钥：</label>
             <input id="syncKeyInput" type="password" placeholder="输入同步密钥" autocomplete="off">
             <button id="toggleSyncKeyVisibility" type="button" title="显示/隐藏密钥">👁</button>
@@ -1315,7 +1335,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <button id="downloadScheduleButton" type="button">⬇️ 下载今日+明日</button>
             <span id="syncStatusText" class="sync-status"></span>
             <p class="sync-hint">跨设备同步：在电脑 A 上传排课快照，在电脑 B 下载即可覆盖。同一密钥共享数据。上传/下载前会自动检测冲突并显示差异摘要，需确认后才会覆盖。</p>
-        </div>
+        </details>
         <div class="two-day-grid">
             <article class="day-column">
                 <h3 id="todayColumnTitle" class="day-column-title"></h3>
@@ -3514,7 +3534,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261226-3';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-4';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
