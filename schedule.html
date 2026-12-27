@@ -1218,6 +1218,7 @@
         .daily-review-settled-label { color: var(--status-ok-text); font-weight: 700; white-space: nowrap; }
         .daily-review-row-toggle { margin-left: 6px; font-size: 11px; color: var(--subtle); }
         .daily-review-table tr.daily-review-settled-divider td { padding: 6px 6px 3px; font-size: 11.5px; font-weight: 700; color: var(--subtle); background: transparent; border-top: 2px solid var(--line); }
+        .top-abnormal-quota { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--quota-danger-text); border-radius: 12px; background: var(--card); }
         .daily-review-copy:disabled { cursor: not-allowed; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.06); border: none; border-left: 4px solid #7a4fa0; border-radius: 6px; padding: 6px 10px; }
         .class-item.daily-review-schedule-card.lesson-past { background: var(--chip); border-left-color: transparent; border-radius: 10px; color: var(--subtle); cursor: pointer; }
@@ -1292,54 +1293,11 @@
         </div>
     </div>
 
-    <section class="panel">
-        <h2 class="appointment-title">课时余额检查</h2>
-        <div class="controls">
-            <label for="salaryPeriodType">统计维度：</label>
-            <select id="salaryPeriodType">
-                <option value="month">按月份</option>
-                <option value="year">按年份</option>
-            </select>
-            <label for="salaryMonthPicker">工资月份：</label>
-            <input id="salaryMonthPicker" type="month">
-            <label for="salaryYearPicker">工资年份：</label>
-            <input id="salaryYearPicker" type="number" min="2000" max="2100" step="1" style="width: 90px;">
-            <button id="generateScheduleSalaryButton" type="button">按实际上课生成工资统计</button>
 
-            <span class="controls-break" aria-hidden="true"></span>
-            <button id="viewTotalHoursButton" type="button">查看课时数</button>
-            <label for="platformSelect">平台：</label>
-            <select id="platformSelect">
-                <option value="lixiaolaila">李校来啦</option>
-                <option value="baifendii">百分缔</option>
-                <option value="maisuiyingyu">麦穗英语</option>
-            </select>
-            <button id="setupLxLoginButton" type="button">设置登录信息</button>
-        </div>
-        <div class="hint" style="margin-top: 6px;">自动检查本排课表学员的 30/60 分钟课时与陪伴课余额。工资统计改为按已完成上课记录（API）计算，排课变化不会影响历史工资结果。</div>
-        <div class="hint" style="margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <span id="scheduleSalarySummary">工资统计口径：按已完成上课记录（status=COMPLETED）统计。李校来啦按 50 / 55 / 40 元/小时计算；麦穗英语按 50 / 55 / 20 元/小时计算，体验课 0.5 小时为 10 元；百分缔暂不支持。</span>
-            <span class="help-tip" tabindex="0" aria-label="工资字段说明">?
-                <span class="help-tip-content">字段说明
-数据来源：已完成上课记录（status=COMPLETED）
-统计窗口：选中月份/年份范围
-
-单条工资字段
-date: 上课日期
-studentName: 学员姓名
-salaryType: 工资课型（词汇课/阅读完型语法课/体验课）
-durationHours: 课时（小时）
-rate: 单价（元/小时）
-fee: 该条工资（durationHours × rate）
-sourceId: 上课记录唯一标识（用于去重）</span>
-            </span>
-        </div>
-        <div id="topAbnormalQuotaBlock" class="quota-result-group" style="margin-top: 10px; display: none;">
-            <h3 id="topAbnormalQuotaTitle" class="quota-group-title warn">异常学生（0）</h3>
-            <div id="topAbnormalQuotaResults"></div>
-        </div>
-    </section>
-
+    <div id="topAbnormalQuotaBlock" class="quota-result-group top-abnormal-quota" style="display: none;">
+        <h3 id="topAbnormalQuotaTitle" class="quota-group-title warn">异常学生（0）</h3>
+        <div id="topAbnormalQuotaResults"></div>
+    </div>
     <section class="panel daily-review-panel" id="dailyReviewBoard">
         <div class="daily-review-head controls">
             <button id="dailyReviewToggle" class="daily-review-toggle" type="button" aria-expanded="true" aria-controls="dailyReviewBody" title="折叠/展开">▾</button>
@@ -1394,6 +1352,50 @@ sourceId: 上课记录唯一标识（用于去重）</span>
     <section class="panel">
         <span id="weeklyTotal" class="pill"></span>
         <div id="weekGrid" class="week-grid" style="margin-top: 10px;"></div>
+    </section>
+
+    <section class="panel">
+        <h2 class="appointment-title">课时余额检查</h2>
+        <div class="controls">
+            <label for="salaryPeriodType">统计维度：</label>
+            <select id="salaryPeriodType">
+                <option value="month">按月份</option>
+                <option value="year">按年份</option>
+            </select>
+            <label for="salaryMonthPicker">工资月份：</label>
+            <input id="salaryMonthPicker" type="month">
+            <label for="salaryYearPicker">工资年份：</label>
+            <input id="salaryYearPicker" type="number" min="2000" max="2100" step="1" style="width: 90px;">
+            <button id="generateScheduleSalaryButton" type="button">按实际上课生成工资统计</button>
+
+            <span class="controls-break" aria-hidden="true"></span>
+            <button id="viewTotalHoursButton" type="button">查看课时数</button>
+            <label for="platformSelect">平台：</label>
+            <select id="platformSelect">
+                <option value="lixiaolaila">李校来啦</option>
+                <option value="baifendii">百分缔</option>
+                <option value="maisuiyingyu">麦穗英语</option>
+            </select>
+            <button id="setupLxLoginButton" type="button">设置登录信息</button>
+        </div>
+        <div class="hint" style="margin-top: 6px;">自动检查本排课表学员的 30/60 分钟课时与陪伴课余额。工资统计改为按已完成上课记录（API）计算，排课变化不会影响历史工资结果。</div>
+        <div class="hint" style="margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span id="scheduleSalarySummary">工资统计口径：按已完成上课记录（status=COMPLETED）统计。李校来啦按 50 / 55 / 40 元/小时计算；麦穗英语按 50 / 55 / 20 元/小时计算，体验课 0.5 小时为 10 元；百分缔暂不支持。</span>
+            <span class="help-tip" tabindex="0" aria-label="工资字段说明">?
+                <span class="help-tip-content">字段说明
+数据来源：已完成上课记录（status=COMPLETED）
+统计窗口：选中月份/年份范围
+
+单条工资字段
+date: 上课日期
+studentName: 学员姓名
+salaryType: 工资课型（词汇课/阅读完型语法课/体验课）
+durationHours: 课时（小时）
+rate: 单价（元/小时）
+fee: 该条工资（durationHours × rate）
+sourceId: 上课记录唯一标识（用于去重）</span>
+            </span>
+        </div>
     </section>
 
     <section class="panel">
@@ -3651,7 +3653,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-8';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-9';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);

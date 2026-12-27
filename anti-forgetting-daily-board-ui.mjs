@@ -223,7 +223,7 @@ export function mountDailyReviewBoard({
         platformStatusEl.innerHTML = {
             ok: `李校平台：已按平台已排核对，本地有但平台未排的不计入。${platformOnly ? ` 平台还有 ${summary.platformOnlyStudents.length} 人不在名单，点击加入：${platformOnly}` : ''}`,
             loading: '李校平台：查询中…（暂按本地记录）',
-            'not-logged-in': '李校平台：未登录，李校学员暂按本地记录。点上方「设置登录信息」后再点「刷新」。'
+            'not-logged-in': '李校平台：未登录，李校学员暂按本地记录。<button type="button" class="daily-review-link" data-action="lxll-login">去登录</button> 登录后点「↻」刷新。'
         }[result.status] ?? `李校平台：查询失败（${escapeHtml(result.message)}），李校学员暂按本地记录，点「刷新」重试。`;
         platformStatusEl.classList.toggle('warn', !['ok', 'loading'].includes(result.status));
     }
@@ -585,6 +585,8 @@ export function mountDailyReviewBoard({
             storage.setItem(BOARD_COLLAPSED_STORAGE_KEY, JSON.stringify({ date: getTargetDate(), collapsed }));
         } else if (action === 'copy-notice' || action === 'copy-no-review') {
             if (row) copyForRow(row, action);
+        } else if (action === 'lxll-login') {
+            document.getElementById('setupLxLoginButton')?.click();
         } else if (action === 'dailyReviewRefreshButton') {
             lxllResult = null;
             render();

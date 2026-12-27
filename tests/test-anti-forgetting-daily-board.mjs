@@ -202,7 +202,6 @@ test('排课页：今日抗遗忘面板只保留标题行（含复习时长）�
     for (const id of ['salaryPeriodType', 'generateScheduleSalaryButton', 'viewTotalHoursButton', 'platformSelect', 'setupLxLoginButton']) {
         assert.ok(quotaPanel.includes(`id="${id}"`), `课时余额检查面板应保留 #${id}`);
     }
-    assert.ok(panelStart > html.indexOf('课时余额检查'), '今日抗遗忘面板应位于课时余额检查下方');
     assert.match(html, /import \{[^}]*mountDailyReviewBoard[^}]*\} from '\.\/anti-forgetting-daily-board-ui\.mjs\?v=[\w-]+'/);
     const ui = source('anti-forgetting-daily-board-ui.mjs');
     assert.ok(!ui.includes('antiForgettingStartTime'), '看板不再读取提醒时间');
@@ -590,4 +589,33 @@ test('看板半屏不溢出：来源课表头缩短，窄屏单行来源课更�
     const html = source('schedule.html');
     const narrow = html.slice(html.indexOf('@media (max-width: 900px)', html.indexOf('.daily-review-settled-label')));
     assert.match(narrow.slice(0, 800), /\.daily-review-sources-line \{ max-width: 140px; \}/);
+});
+
+test('页面布局：课时余额检查移到本周视图下方、课时核对结果上方；异常学生提醒留在页面顶部；控件 ID 不变', () => {
+    const html = source('schedule.html');
+    const container = html.slice(html.indexOf('<div class="container">'), html.indexOf('<script id="schedule-config"'));
+    const quotaStart = container.indexOf('<h2 class="appointment-title">课时余额检查</h2>');
+    const order = {
+        abnormal: container.indexOf('id="topAbnormalQuotaBlock"'),
+        board: container.indexOf('id="dailyReviewBoard"'),
+        today: container.indexOf('id="todayList"'),
+        week: container.indexOf('id="weekGrid"'),
+        quota: quotaStart,
+        result: container.indexOf('课时核对结果')
+    };
+    assert.ok(order.abnormal > 0 && order.abnormal < order.board, '异常学生提醒在抗遗忘上方');
+    assert.ok(order.board < order.today && order.today < order.week && order.week < order.quota && order.quota < order.result,
+        '顺序：抗遗忘 → 今天课表 → 本周 → 课时余额检查 → 课时核对结果');
+    const quotaPanel = container.slice(quotaStart, container.indexOf('</section>', quotaStart));
+    for (const id of ['salaryPeriodType', 'generateScheduleSalaryButton', 'viewTotalHoursButton', 'platformSelect', 'setupLxLoginButton', 'scheduleSalarySummary']) {
+        assert.ok(quotaPanel.includes(`id="${id}"`), `课时余额检查面板应保留 #${id}`);
+    }
+    assert.ok(!quotaPanel.includes('topAbnormalQuotaBlock'), '异常学生提醒不随面板下移');
+});
+
+test('李校未登录提示：不再写「点上方」，改为「去登录」按钮，点击复用原设置登录信息按钮', () => {
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.ok(!ui.includes('点上方「设置登录信息」'));
+    assert.match(ui, /data-action="lxll-login"/);
+    assert.match(ui, /action === 'lxll-login'[\s\S]{0,120}getElementById\('setupLxLoginButton'\)\?\.click\(\)/);
 });
