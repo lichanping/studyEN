@@ -1207,6 +1207,17 @@
         .daily-review-after { display: inline-block; padding: 2px 7px; border-radius: 6px; border: 1px solid #9fb2c6; background: #dce4ec; color: #2f5d82; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
         .daily-review-preset-sub { display: block; margin-top: 2px; color: var(--subtle); font-size: 11.5px; text-decoration: line-through; }
         .daily-review-lesson-mark { display: inline-block; padding: 5px 8px; font-size: 12.5px; white-space: nowrap; }
+        .daily-review-head { gap: 6px 8px; }
+        .daily-review-head .daily-review-mini-btn { padding: 3px 8px; font-size: 12px; font-weight: 600; }
+        .daily-review-head .daily-review-duration { width: 52px; }
+        .daily-review-table tr.daily-review-settled td { background: var(--chip); color: var(--subtle); padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
+        .daily-review-table tr.daily-review-settled { cursor: pointer; }
+        .daily-review-table tr.daily-review-settled .daily-review-name { color: var(--subtle); }
+        .daily-review-table tr.daily-review-settled.expanded td { padding-top: 6px; padding-bottom: 6px; }
+        .daily-review-sources-line { display: block; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--subtle); font-size: 12px; }
+        .daily-review-settled-label { color: var(--status-ok-text); font-weight: 700; white-space: nowrap; }
+        .daily-review-row-toggle { margin-left: 6px; font-size: 11px; color: var(--subtle); }
+        .daily-review-table tr.daily-review-settled-divider td { padding: 6px 6px 3px; font-size: 11.5px; font-weight: 700; color: var(--subtle); background: transparent; border-top: 2px solid var(--line); }
         .daily-review-copy:disabled { cursor: not-allowed; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.06); border: none; border-left: 4px solid #7a4fa0; border-radius: 6px; padding: 6px 10px; }
         .class-item.daily-review-schedule-card.lesson-past { background: var(--chip); border-left-color: transparent; border-radius: 10px; color: var(--subtle); cursor: pointer; }
@@ -1333,15 +1344,14 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             <button id="dailyReviewToggle" class="daily-review-toggle" type="button" aria-expanded="true" aria-controls="dailyReviewBody" title="折叠/展开">▾</button>
             <h2 class="appointment-title">今日抗遗忘</h2>
             <span id="dailyReviewSummary" class="daily-review-summary"></span>
-            <label class="daily-review-duration-field" for="dailyReviewDuration">复习时长
-                <input id="dailyReviewDuration" class="daily-review-duration" type="number" min="1" max="180" step="1" value="5" aria-label="复习时长（分钟）">分钟</label>
             <span class="daily-review-spacer"></span>
-            <button id="dailyReviewRulesButton" type="button">复习规则</button>
-            <button id="dailyReviewEditListButton" type="button">编辑名单</button>
-            <button id="dailyReviewRefreshButton" type="button">刷新</button>
+            <label class="daily-review-duration-field" for="dailyReviewDuration">时长
+                <input id="dailyReviewDuration" class="daily-review-duration" type="number" min="1" max="180" step="1" value="5" aria-label="复习时长（分钟）">分</label>
+            <button id="dailyReviewRulesButton" class="daily-review-mini-btn" type="button" title="复习规则">规则</button>
+            <button id="dailyReviewEditListButton" class="daily-review-mini-btn" type="button" title="编辑名单">名单</button>
+            <button id="dailyReviewRefreshButton" class="daily-review-mini-btn" type="button" title="刷新">↻</button>
         </div>
         <div id="dailyReviewBody">
-            <div id="dailyReviewSourceText" class="hint daily-review-source"></div>
             <div id="dailyReviewPlatformStatus" class="hint daily-review-source" hidden></div>
             <div id="dailyReviewRulesEditor" class="daily-review-editor" hidden></div>
             <div id="dailyReviewListEditor" class="daily-review-editor" hidden></div>
@@ -3640,7 +3650,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-6';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-7';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);

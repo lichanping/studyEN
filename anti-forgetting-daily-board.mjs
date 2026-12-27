@@ -476,3 +476,25 @@ export function resolveBoardCollapsed({ stored, date, pending }) {
     if (stored && stored.date === date && typeof stored.collapsed === 'boolean') return stored.collapsed;
     return pending === 0;
 }
+
+export function isRowSettled(state) {
+    return Boolean(state && (state.done || state.action === 'after-lesson' || state.action === 'lesson-day'));
+}
+
+export function splitBoardRows(rows, getState) {
+    const pending = [];
+    const settled = [];
+    (Array.isArray(rows) ? rows : []).forEach((row) => (isRowSettled(getState(row)) ? settled : pending).push(row));
+    return { pending, settled };
+}
+
+export function compactActionLabel(state) {
+    if (state.action === 'after-lesson') return '已排入 ✓';
+    if (state.action === 'lesson-day') return '无需发送';
+    return state.label;
+}
+
+export function shouldShowPlatformStatus({ status, platformOnlyCount }) {
+    if (status === 'loading') return false;
+    return status !== 'ok' || platformOnlyCount > 0;
+}

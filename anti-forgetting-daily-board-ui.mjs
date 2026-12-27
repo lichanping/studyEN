@@ -17,6 +17,9 @@ import {
     BOARD_COLLAPSED_STORAGE_KEY,
     countPendingActions,
     resolveBoardCollapsed,
+    splitBoardRows,
+    compactActionLabel,
+    shouldShowPlatformStatus,
     normalizeReviewDuration,
     normalizePresetClock,
     setPresetTime,
@@ -40,7 +43,7 @@ import {
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261227-6';
+} from './anti-forgetting-daily-board.mjs?v=20261227-7';
 
 export { buildReviewNoticeMessage };
 
@@ -123,7 +126,6 @@ export function mountDailyReviewBoard({
     if (!board) return null;
 
     const summaryEl = document.getElementById('dailyReviewSummary');
-    const sourceEl = document.getElementById('dailyReviewSourceText');
     const platformStatusEl = document.getElementById('dailyReviewPlatformStatus');
     const tableEl = document.getElementById('dailyReviewTable');
     const rulesEditor = document.getElementById('dailyReviewRulesEditor');
@@ -134,6 +136,7 @@ export function mountDailyReviewBoard({
     let currentRows = [];
     let currentLessons = [];
     let currentSummary = null;
+    const expandedKeys = new Set();
     let autoCollapse = true;
     const toggleButton = document.getElementById('dailyReviewToggle');
     let lxllResult = null;
@@ -209,12 +212,12 @@ export function mountDailyReviewBoard({
         if (autoCollapse) {
             applyCollapsed(resolveBoardCollapsed({ stored: readJson(storage, BOARD_COLLAPSED_STORAGE_KEY), date, pending }));
         }
-        sourceEl.textContent = `名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${summary.total} 人`;
     }
 
     function renderPlatformStatus(rows, summary, result) {
         const hasLxllRows = rows.some((row) => row.platform === LXLL_PLATFORM_ID);
-        platformStatusEl.hidden = !hasLxllRows || !result;
+        platformStatusEl.hidden = !hasLxllRows || !result
+            || !shouldShowPlatformStatus({ status: result.status, platformOnlyCount: summary.platformOnlyStudents.length });
         if (platformStatusEl.hidden) return;
         const platformOnly = summary.platformOnlyStudents.map((name) => `<button type="button" class="daily-review-link" data-action="platform-add" data-name="${escapeHtml(name)}">＋${escapeHtml(name)}</button>`).join('');
         platformStatusEl.innerHTML = {
@@ -283,23 +286,43 @@ export function mountDailyReviewBoard({
             tableEl.innerHTML = '<div class="empty">名单为空：请到排课学生管理添加学员，或点「编辑名单」手动添加。</div>';
             return;
         }
+        const { pending, settled } = splitBoardRows(rows, (row) => getRowState(row, date));
         let previousPlatform = '';
-        const body = rows.map((row) => {
-            const groupClass = previousPlatform && previousPlatform !== row.platform ? ' class="daily-review-group-start"' : '';
+        const renderFullRow = (row, settledRow) => {
+            const groupClass = !settledRow && previousPlatform && previousPlatform !== row.platform ? ' daily-review-group-start' : '';
             previousPlatform = row.platform;
             const status = row.hasReview
                 ? `<span class="daily-review-status ok">有复习 · ${row.bookCount} 册</span>`
                 : '<span class="daily-review-status none">无复习</span>';
             const sources = row.hits.length ? row.hits.map(renderHit).join('') : '—';
-            return `<tr${groupClass} data-key="${escapeHtml(row.key)}">
+            const toggle = settledRow ? '<span class="daily-review-row-toggle">▾</span>' : '';
+            return `<tr class="${settledRow ? 'daily-review-settled expanded' : ''}${groupClass}" data-key="${escapeHtml(row.key)}">
                 <td class="daily-review-name">${renderNameCell(row)}</td>
                 <td>${renderPlatformChip(row.platform)}</td>
                 <td>${status}</td>
                 <td class="daily-review-sources">${sources}</td>
                 <td>${renderPreset(row)}</td>
-                <td class="daily-review-action">${renderAction(row, date)}</td>
+                <td class="daily-review-action">${renderAction(row, date)}${toggle}</td>
             </tr>`;
-        }).join('');
+        };
+        const renderSettledRow = (row) => {
+            if (expandedKeys.has(row.key)) return renderFullRow(row, true);
+            const sourceText = row.hits.filter((hit) => hit.counted !== false).map((hit) => formatReviewHit(hit)).join(' · ') || '—';
+            const afterClock = row.hasReview ? getAfterLessonClock(row) : '';
+            const time = afterClock ? `课后 ${afterClock}` : normalizePresetClock(loadPresets()[row.key]) || '—';
+            return `<tr class="daily-review-settled" data-key="${escapeHtml(row.key)}" title="点击展开">
+                <td class="daily-review-name">${renderNameCell(row)}</td>
+                <td>${renderPlatformChip(row.platform)}</td>
+                <td>${row.hasReview ? `${row.bookCount} 册` : '无复习'}</td>
+                <td><span class="daily-review-sources-line" title="${escapeHtml(sourceText)}">${escapeHtml(sourceText)}</span></td>
+                <td>${escapeHtml(time)}</td>
+                <td class="daily-review-action"><span class="daily-review-settled-label">${escapeHtml(compactActionLabel(getRowState(row, date)))}</span><span class="daily-review-row-toggle">▸</span></td>
+            </tr>`;
+        };
+        const divider = settled.length
+            ? `<tr class="daily-review-settled-divider"><td colspan="6">已处理 · ${settled.length} 人</td></tr>`
+            : '';
+        const body = pending.map((row) => renderFullRow(row, false)).join('') + divider + settled.map(renderSettledRow).join('');
         tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
             <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>复习时间</th><th>操作</th></tr></thead>
             <tbody>${body}</tbody>
@@ -348,6 +371,7 @@ export function mountDailyReviewBoard({
             <div class="daily-review-editor-head">
                 <strong>编辑监测名单</strong>
                 <span class="daily-review-muted">只影响本名单，不改排课、不改隐藏学生</span>
+                <span class="daily-review-muted">名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${currentSummary?.total ?? currentRows.length} 人</span>
                 <span class="daily-review-spacer"></span>
                 <button type="button" class="important-primary-btn" data-action="list-done">完成</button>
             </div>
@@ -596,6 +620,16 @@ export function mountDailyReviewBoard({
             const platform = document.getElementById('dailyReviewAddPlatform')?.value;
             updateOverrides((overrides) => addManualStudent(overrides, { name, platform }));
         }
+    });
+
+    tableEl.addEventListener('click', (event) => {
+        if (event.target.closest('button, input, select, a')) return;
+        const tr = event.target.closest('tr.daily-review-settled');
+        if (!tr) return;
+        const { key } = tr.dataset;
+        if (expandedKeys.has(key)) expandedKeys.delete(key);
+        else expandedKeys.add(key);
+        renderTable(currentRows, getTargetDate());
     });
 
     board.addEventListener('change', (event) => {

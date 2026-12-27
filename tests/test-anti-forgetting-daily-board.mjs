@@ -518,7 +518,7 @@ test('排课页：抗遗忘看板有折叠按钮和正文容器；同步密钥�
     const panel = html.slice(html.indexOf('id="dailyReviewBoard"'), html.indexOf('</section>', html.indexOf('id="dailyReviewBoard"')));
     assert.match(panel, /id="dailyReviewToggle"[^>]*aria-expanded/);
     const body = panel.slice(panel.indexOf('id="dailyReviewBody"'));
-    for (const id of ['dailyReviewSourceText', 'dailyReviewPlatformStatus', 'dailyReviewRulesEditor', 'dailyReviewListEditor', 'dailyReviewTable']) {
+    for (const id of ['dailyReviewPlatformStatus', 'dailyReviewRulesEditor', 'dailyReviewListEditor', 'dailyReviewTable']) {
         assert.ok(body.includes(`id="${id}"`), `#${id} 应在可折叠正文里`);
     }
     assert.match(html, /<details class="sync-bar" id="syncBar">\s*<summary[^>]*>🔑 跨设备同步<\/summary>/);
@@ -538,4 +538,48 @@ test('课后抗遗忘挂在正课卡片里：找到该学员结束最晚的有�
     assert.match(ui, /schedule-review-cards-rendered/, '渲染后通知排课页刷新已过状态');
     const html = source('schedule.html');
     assert.ok(!/\.class-item\.daily-review-schedule-card \{[^}]*dashed/.test(html), '抗遗忘卡片不再用虚线框');
+});
+
+test('看板分组：已复制 / 已排入 / 无需发送算已处理，排在待处理之后，组内保持原顺序', () => {
+    const rows = ['a', 'b', 'c', 'd', 'e'].map((key) => ({ key }));
+    const states = {
+        a: { action: 'after-lesson', done: false },
+        b: { action: 'copy-notice', done: false, disabled: true },
+        c: { action: 'copy-no-review', done: true },
+        d: { action: 'copy-notice', done: false },
+        e: { action: 'lesson-day', done: false }
+    };
+    const { pending, settled } = board.splitBoardRows(rows, (row) => states[row.key]);
+    assert.deepEqual(pending.map((row) => row.key), ['b', 'd']);
+    assert.deepEqual(settled.map((row) => row.key), ['a', 'c', 'e']);
+    assert.equal(board.isRowSettled({ action: 'meeting-missing', done: false }), false);
+});
+
+test('已处理行的短文案：已排入 ✓ / 无需发送 / 已复制 ✓ 时间', () => {
+    assert.equal(board.compactActionLabel({ action: 'after-lesson', label: '课后复习 · 已排入 ✓' }), '已排入 ✓');
+    assert.equal(board.compactActionLabel({ action: 'lesson-day', label: '有正课 · 无需发送' }), '无需发送');
+    assert.equal(board.compactActionLabel({ action: 'copy-notice', done: true, label: '已复制 ✓ 21:30' }), '已复制 ✓ 21:30');
+    assert.equal(board.compactActionLabel({ action: 'copy-no-review', done: true, label: '已复制 ✓' }), '已复制 ✓');
+});
+
+test('李校平台提示只在异常或平台有名单外学员时显示', () => {
+    assert.equal(board.shouldShowPlatformStatus({ status: 'ok', platformOnlyCount: 0 }), false);
+    assert.equal(board.shouldShowPlatformStatus({ status: 'loading', platformOnlyCount: 0 }), false);
+    assert.equal(board.shouldShowPlatformStatus({ status: 'ok', platformOnlyCount: 2 }), true);
+    assert.equal(board.shouldShowPlatformStatus({ status: 'not-logged-in', platformOnlyCount: 0 }), true);
+    assert.equal(board.shouldShowPlatformStatus({ status: 'error', platformOnlyCount: 0 }), true);
+});
+
+test('看板压缩：标题一行小按钮、名单说明移进名单编辑器、已处理行灰色紧凑可展开', () => {
+    const html = source('schedule.html');
+    const head = html.slice(html.indexOf('class="daily-review-head'), html.indexOf('id="dailyReviewBody"'));
+    assert.match(head, /id="dailyReviewRulesButton"[^>]*title="复习规则"[^>]*>规则</);
+    assert.match(head, /id="dailyReviewEditListButton"[^>]*title="编辑名单"[^>]*>名单</);
+    assert.match(head, /id="dailyReviewRefreshButton"[^>]*title="刷新"[^>]*>↻</);
+    assert.ok(!html.includes('id="dailyReviewSourceText"'), '名单说明不再单独占一行');
+    assert.match(html, /\.daily-review-table tr\.daily-review-settled td \{[^}]*background: var\(--chip\)/);
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.match(ui, /daily-review-settled-divider/, '已处理小节分隔行');
+    assert.match(ui, /expandedKeys/, '灰色行可展开');
+    assert.match(ui, /名单：排课学生管理全部学员/, '名单说明保留在编辑器里');
 });
