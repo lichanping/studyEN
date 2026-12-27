@@ -12,6 +12,7 @@ import {
     buildAfterLessonReviews,
     markNoReviewCopied,
     isNoReviewCopied,
+    resolveReviewTimeCell,
     normalizeReviewDuration,
     normalizePresetClock,
     setPresetTime,
@@ -34,7 +35,7 @@ import {
     buildDailyReview,
     formatReviewHit,
     buildReviewNoticeMessage
-} from './anti-forgetting-daily-board.mjs?v=20261227-2';
+} from './anti-forgetting-daily-board.mjs?v=20261227-3';
 
 export { buildReviewNoticeMessage };
 
@@ -240,10 +241,10 @@ export function mountDailyReviewBoard({
     }
 
     function renderPreset(row) {
-        const preset = normalizePresetClock(loadPresets()[row.key]);
-        const afterClock = getAfterLessonClock(row);
-        if (afterClock) {
-            return `<span class="daily-review-after">课后 ${escapeHtml(afterClock)}</span>${preset ? `<span class="daily-review-preset-sub">预设 ${preset}</span>` : ''}`;
+        const cell = resolveReviewTimeCell({ hasReview: row.hasReview, afterLessonClock: getAfterLessonClock(row), preset: loadPresets()[row.key] });
+        const preset = cell.preset;
+        if (cell.mode === 'after-lesson') {
+            return `<span class="daily-review-after">课后 ${escapeHtml(cell.clock)}</span>${preset ? `<span class="daily-review-preset-sub">预设 ${preset}</span>` : ''}`;
         }
         return `<input type="time" class="daily-review-preset${preset ? ' set' : ''}" data-action="preset-time" data-key="${escapeHtml(row.key)}" value="${preset}" aria-label="${escapeHtml(row.name)} 预设复习时间">`;
     }

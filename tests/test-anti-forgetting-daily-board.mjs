@@ -481,3 +481,9 @@ test('操作列配色：只有待复制是主色实心按钮；已复制/已排�
     assert.match(ui, /'need-preset'/);
     assert.match(ui, /'todo'/);
 });
+
+test('复习时间列：只有「有复习+有正课」显示课后时间；有正课但无复习照常显示预设输入', () => {
+    assert.deepEqual(board.resolveReviewTimeCell({ hasReview: true, afterLessonClock: '16:00', preset: '21:35' }), { mode: 'after-lesson', clock: '16:00', preset: '21:35' });
+    assert.deepEqual(board.resolveReviewTimeCell({ hasReview: false, afterLessonClock: '11:00', preset: '' }), { mode: 'preset', preset: '' });
+    assert.deepEqual(board.resolveReviewTimeCell({ hasReview: true, afterLessonClock: '', preset: '9:00' }), { mode: 'preset', preset: '' });
+});

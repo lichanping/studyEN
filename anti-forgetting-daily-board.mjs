@@ -453,3 +453,10 @@ export function markNoReviewCopied(store, date, key) {
 export function isNoReviewCopied(store, date, key) {
     return Boolean(store && typeof store === 'object' && store[date]?.[key]);
 }
+
+export function resolveReviewTimeCell({ hasReview, afterLessonClock, preset }) {
+    const normalizedPreset = normalizePresetClock(preset);
+    return hasReview && afterLessonClock
+        ? { mode: 'after-lesson', clock: afterLessonClock, preset: normalizedPreset }
+        : { mode: 'preset', preset: normalizedPreset };
+}
