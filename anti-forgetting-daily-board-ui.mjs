@@ -9,6 +9,7 @@ import {
     PRESET_TIMES_STORAGE_KEY,
     NO_REVIEW_COPIED_STORAGE_KEY,
     findAfterLessonClock,
+    findAfterLessonIndex,
     buildAfterLessonReviews,
     markNoReviewCopied,
     isNoReviewCopied,
@@ -37,8 +38,9 @@ import {
     restoreMonitoredStudent,
     buildDailyReview,
     formatReviewHit,
-    buildReviewNoticeMessage
-} from './anti-forgetting-daily-board.mjs?v=20261227-4';
+    buildReviewNoticeMessage,
+    addMinutesToClock
+} from './anti-forgetting-daily-board.mjs?v=20261227-5';
 
 export { buildReviewNoticeMessage };
 
@@ -450,17 +452,16 @@ export function mountDailyReviewBoard({
     function buildScheduleCard(item, date) {
         const { review, end, conflict } = item;
         const card = document.createElement('div');
-        card.className = `class-item daily-review-schedule-card${review.auto ? ' after-lesson' : ''}`;
+        card.className = 'class-item daily-review-schedule-card';
         card.dataset.reviewKey = review.key;
-        const actions = review.auto
-            ? '<span class="daily-review-muted">无需通知</span>'
-            : `<button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
+        card.dataset.start = review.clock;
+        card.dataset.end = end;
+        const actions = `<button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
             <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>`;
         const conflictText = conflict ? `<span class="daily-review-tag warn">⚠️ 与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠</span>` : '';
         card.innerHTML = `<div class="class-main">
             <span class="time">${escapeHtml(review.clock)}</span>
             <span class="daily-review-schedule-tag">抗遗忘</span>
-            ${review.auto ? '<span class="daily-review-after-tag">课后</span>' : ''}
             <span class="student">${escapeHtml(review.name)}</span>
             ${renderPlatformChip(review.platform)}
             <span class="end-time">→ ${end}</span>
@@ -486,7 +487,7 @@ export function mountDailyReviewBoard({
     function renderScheduleCards() {
         const schedule = loadSchedule();
         scheduleLists.forEach((list) => {
-            list.querySelectorAll('.daily-review-schedule-card').forEach((card) => card.remove());
+            list.querySelectorAll('.daily-review-schedule-card, .daily-review-after-line').forEach((element) => element.remove());
             const date = list.dataset.date;
             const copiedReviews = date ? listScheduledReviews(schedule, date) : [];
             const afterLessonReviews = date && date === getTargetDate() ? buildAfterLessonReviews({
@@ -504,10 +505,20 @@ export function mountDailyReviewBoard({
             }
             list.querySelector(':scope > .empty')?.remove();
             const lessons = readLessons(list);
-            planReviewCards(lessons, reviews).forEach((item) => {
+            afterLessonReviews.forEach((review) => {
+                const lesson = lessons[findAfterLessonIndex(lessons, review.name, normalizeName)];
+                if (!lesson) return;
+                const line = document.createElement('div');
+                line.className = 'daily-review-after-line';
+                line.dataset.reviewKey = review.key;
+                line.textContent = `${review.clock}–${addMinutesToClock(review.clock, review.duration)} 抗遗忘 ${Number(review.books) || 0} 册 · 课后`;
+                lesson.element.appendChild(line);
+            });
+            planReviewCards(lessons, copiedReviews).forEach((item) => {
                 list.insertBefore(buildScheduleCard(item, date), lessons[item.beforeIndex]?.element || null);
             });
         });
+        window.dispatchEvent(new Event('schedule-review-cards-rendered'));
     }
 
     function saveRules() {

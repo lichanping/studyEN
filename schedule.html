@@ -1204,13 +1204,41 @@
         .daily-review-duration { width: 64px; }
         .daily-review-preset { width: 104px; padding: 4px 6px; border: 1px dashed var(--line); border-radius: 6px; background: var(--surface); color: var(--subtle); font: inherit; font-size: 13px; }
         .daily-review-preset.set { border: 1px solid rgba(122, 79, 160, 0.5); background: rgba(122, 79, 160, 0.10); color: #7a4fa0; font-weight: 700; }
-        .daily-review-after, .daily-review-after-tag { display: inline-block; padding: 2px 7px; border-radius: 6px; border: 1px solid #9fb2c6; background: #dce4ec; color: #2f5d82; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-        .daily-review-after-tag { padding: 1px 6px; font-size: 12px; }
+        .daily-review-after { display: inline-block; padding: 2px 7px; border-radius: 6px; border: 1px solid #9fb2c6; background: #dce4ec; color: #2f5d82; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
         .daily-review-preset-sub { display: block; margin-top: 2px; color: var(--subtle); font-size: 11.5px; text-decoration: line-through; }
         .daily-review-lesson-mark { display: inline-block; padding: 5px 8px; font-size: 12.5px; white-space: nowrap; }
-        .class-item.daily-review-schedule-card.after-lesson { background: rgba(77, 124, 196, 0.08); border-color: rgba(77, 124, 196, 0.45); }
         .daily-review-copy:disabled { cursor: not-allowed; }
-        .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.10); border: 1px dashed rgba(122, 79, 160, 0.5); }
+        .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.06); border: none; border-left: 4px solid #7a4fa0; border-radius: 6px; padding: 6px 10px; }
+        .class-item.daily-review-schedule-card.lesson-past { opacity: 0.55; }
+        .daily-review-schedule-card .daily-review-schedule-tag { background: none; color: #7a4fa0; padding: 0; }
+        .daily-review-schedule-card .daily-review-schedule-tag::before { content: "● "; }
+        .daily-review-schedule-card .daily-review-platform { background: none; border: none; padding: 0; }
+        .daily-review-after-line { flex: 0 0 100%; margin: 2px 0 0 4px; padding-left: 10px; border-left: 3px solid rgba(122, 79, 160, 0.45); font-size: 12.5px; color: #5a4a6b; }
+        .daily-review-after-line::before { content: "● "; color: #7a4fa0; }
+        .lesson-platform { font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+        .lesson-platform.platform-lixiaolaila { color: #a0650c; }
+        .lesson-platform.platform-baifendii { color: #2f5d9b; }
+        .lesson-platform.platform-maisuiyingyu { color: #3f6b4a; }
+        .lesson-platform.platform-zhixiaoyi { color: #7a4fa0; }
+        .lesson-summary { display: none; flex: 0 0 100%; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--subtle); }
+        .lesson-summary .ls-time { font-weight: 700; }
+        .lesson-summary .ls-label { margin-left: auto; font-weight: 700; font-size: 12.5px; }
+        .lesson-summary .ls-arrow { font-size: 11px; }
+        .class-item.lesson-done { background: var(--chip); border-color: transparent; padding-top: 6px; padding-bottom: 6px; }
+        .class-item.lesson-done > .lesson-summary { display: flex; }
+        .class-item.lesson-completed .ls-label { color: var(--status-ok-text); }
+        .class-item.lesson-done:not(.expanded) > .class-main,
+        .class-item.lesson-done:not(.expanded) > .action-group { display: none; }
+        .class-item.lesson-done .daily-review-after-line { color: var(--subtle); }
+        .class-item.lesson-next { border: 2px solid var(--primary-btn-border); box-shadow: 0 2px 8px rgba(169, 110, 31, 0.15); }
+        .lesson-next-pill { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: var(--primary-btn-bg); color: var(--primary-btn-text); font-size: 12px; font-weight: 700; }
+        @media (prefers-color-scheme: dark) {
+            .lesson-platform.platform-lixiaolaila { color: #f1c27a; }
+            .lesson-platform.platform-baifendii { color: #9fbde6; }
+            .lesson-platform.platform-maisuiyingyu { color: #9fcf8f; }
+            .lesson-platform.platform-zhixiaoyi, .daily-review-schedule-card .daily-review-schedule-tag { color: #d3b8ec; }
+            .daily-review-after-line { color: #cdbfe0; }
+        }
         .class-item.daily-review-schedule-card { align-items: center; }
         .daily-review-schedule-card .class-main { flex: 1 1 auto; width: auto; flex-wrap: wrap; overflow: visible; }
         .daily-review-card-actions { display: inline-flex; gap: 6px; margin-left: auto; flex: none; }
@@ -1219,7 +1247,7 @@
         .daily-review-title-pill { margin-left: 8px; white-space: nowrap; background: rgba(122, 79, 160, 0.14); color: #7a4fa0; }
         @media (prefers-color-scheme: dark) {
             .daily-review-title-pill, .daily-review-preset.set { color: #d3b8ec; }
-            .daily-review-after, .daily-review-after-tag { background: rgba(77, 124, 196, 0.22); color: #b9cdea; border-color: rgba(77, 124, 196, 0.6); }
+            .daily-review-after { background: rgba(77, 124, 196, 0.22); color: #b9cdea; border-color: rgba(77, 124, 196, 0.6); }
         }
         @media (max-width: 900px) {
             .daily-review-table th, .daily-review-table td { padding: 6px; }
@@ -1419,6 +1447,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script src="./student-name-alias.js?v=20260802-1"></script>
 <script src="./schedule-course-match.js?v=20260802-1"></script>
+<script src="./schedule-lesson-display.js?v=20261227-1"></script>
 
 <script>
     const WEEK_DAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
@@ -2631,7 +2660,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             student.textContent = item.student;
 
             const platform = document.createElement("span");
-            platform.className = "extra-tag";
+            platform.className = "lesson-platform platform-" + resolveEntryPlatform(item);
             platform.textContent = getPlatformDisplayName(resolveEntryPlatform(item));
 
             const course = document.createElement("select");
@@ -2673,6 +2702,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
                 const validStart = startClock && isValidClock(startClock) ? startClock : "";
                 row.dataset.start = validStart;
                 row.dataset.end = validStart ? computeEndClock(validStart, durMin) : "";
+                if (row.isConnected) refreshLessonDisplay();
                 if (!cancelled && !disabled && validStart) {
                     endTimeSpan.textContent = "→ " + computeEndClock(startClock, durMin);
                     endTimeSpan.style.display = "";
@@ -2687,9 +2717,11 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             if (disabled) {
                 status.className = "status-tag disabled";
                 status.textContent = "已停排";
+            } else if (cancelled) {
+                status.className = "status-tag cancelled";
+                status.textContent = "已请假";
             } else {
-                status.className = "status-tag" + (cancelled ? " cancelled" : "");
-                status.textContent = cancelled ? "已请假" : "正常";
+                status.hidden = true;
             }
 
             const button = document.createElement("button");
@@ -2749,6 +2781,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             });
 
             const courseScheduleState = getCourseScheduleState(item, dateValue);
+            row.dataset.scheduleState = courseScheduleState.text;
             const scheduleStateLabel = document.createElement("span");
             scheduleStateLabel.className = "schedule-state-label " + courseScheduleState.className;
             scheduleStateLabel.textContent = courseScheduleState.text;
@@ -2836,10 +2869,77 @@ sourceId: 上课记录唯一标识（用于去重）</span>
                 extraTag.textContent = "临时";
                 mainGroup.appendChild(extraTag);
             }
-            row.append(mainGroup, actionGroup);
+            const summary = document.createElement("div");
+            summary.className = "lesson-summary";
+            summary.title = "点击展开/收起";
+            summary.innerHTML = '<span class="ls-time"></span><span class="ls-student"></span><span class="ls-platform"></span><span class="ls-course"></span><span class="ls-label"></span><span class="ls-arrow">▸</span>';
+            summary.querySelector(".ls-student").textContent = item.student;
+            summary.querySelector(".ls-platform").replaceWith(platform.cloneNode(true));
+            summary.addEventListener("click", () => {
+                row.classList.toggle("expanded");
+                summary.querySelector(".ls-arrow").textContent = row.classList.contains("expanded") ? "▾" : "▸";
+            });
+            row.append(summary, mainGroup, actionGroup);
             list.appendChild(row);
         });
+        refreshLessonDisplay();
     }
+
+    function refreshLessonDisplay() {
+        const display = window.ScheduleLessonDisplay;
+        if (!display) return;
+        const now = new Date();
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        const today = getTodayYmd();
+        ["todayList", "tomorrowList"].forEach((id) => {
+            const list = document.getElementById(id);
+            if (!list || !list.dataset.date) return;
+            const dateRelation = display.compareYmd(list.dataset.date, today);
+            const rows = Array.from(list.querySelectorAll(":scope > .class-item:not(.daily-review-schedule-card)"));
+            const lessons = rows.map((row) => {
+                const state = display.resolveLessonDisplay({
+                    dateRelation,
+                    active: row.dataset.active === "1",
+                    scheduleStateText: row.dataset.scheduleState || "",
+                    startClock: row.dataset.start || "",
+                    endClock: row.dataset.end || "",
+                    nowMinutes
+                });
+                const done = state.mode !== "upcoming";
+                row.classList.toggle("lesson-done", done);
+                row.classList.toggle("lesson-completed", state.mode === "completed");
+                row.classList.remove("lesson-next");
+                row.querySelector(".lesson-next-pill")?.remove();
+                const summary = row.querySelector(".lesson-summary");
+                if (summary && done) {
+                    const course = row.querySelector("select.course")?.value || "";
+                    const duration = row.querySelector("select.duration")?.selectedOptions?.[0]?.textContent || "";
+                    summary.querySelector(".ls-time").textContent = `${row.dataset.start}–${row.dataset.end}`;
+                    summary.querySelector(".ls-course").textContent = `${course} ${duration}`.trim();
+                    summary.querySelector(".ls-label").textContent = state.label;
+                }
+                return { active: row.dataset.active === "1", mode: state.mode, startClock: row.dataset.start || "" };
+            });
+            if (dateRelation === 0) {
+                const highlight = display.pickHighlightLesson(lessons, nowMinutes);
+                if (highlight) {
+                    const row = rows[highlight.index];
+                    row.classList.add("lesson-next");
+                    const pill = document.createElement("span");
+                    pill.className = "lesson-next-pill";
+                    pill.textContent = highlight.label;
+                    row.querySelector(".class-main")?.prepend(pill);
+                }
+            }
+            list.querySelectorAll(":scope > .daily-review-schedule-card").forEach((card) => {
+                const state = display.resolveLessonDisplay({ dateRelation, active: true, startClock: card.dataset.start || "", endClock: card.dataset.end || "", nowMinutes });
+                card.classList.toggle("lesson-past", state.mode !== "upcoming");
+            });
+        });
+    }
+
+    window.addEventListener("schedule-review-cards-rendered", () => refreshLessonDisplay());
+    setInterval(() => refreshLessonDisplay(), 60 * 1000);
 
     function renderToday(dayMap, baseDate) {
         const todayList = document.getElementById("todayList");
@@ -3534,7 +3634,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-4';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-5';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
