@@ -344,7 +344,7 @@ export function setPresetTime(presets, key, clock) {
 export function resolveReviewRowAction({ hasReview, preset, meetingConfigured, copiedClock, noReviewCopied, afterLessonClock }) {
     if (afterLessonClock && !(hasReview && copiedClock)) {
         return hasReview
-            ? { action: 'after-lesson', label: '📌 课后复习 · 已排入', disabled: true, done: false }
+            ? { action: 'after-lesson', label: '课后复习 · 已排入 ✓', disabled: true, done: false }
             : { action: 'lesson-day', label: '有正课 · 无需发送', disabled: true, done: false };
     }
     if (!hasReview) {

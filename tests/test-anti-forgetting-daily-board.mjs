@@ -432,7 +432,7 @@ test('行操作：有正课当天不发送——有复习显示「课后复习 �
     const resolve = (overrides) => board.resolveReviewRowAction({
         hasReview: true, preset: '', meetingConfigured: true, copiedClock: '', noReviewCopied: false, afterLessonClock: '16:00', ...overrides
     });
-    assert.deepEqual(resolve(), { action: 'after-lesson', label: '📌 课后复习 · 已排入', disabled: true, done: false });
+    assert.deepEqual(resolve(), { action: 'after-lesson', label: '课后复习 · 已排入 ✓', disabled: true, done: false });
     assert.deepEqual(resolve({ hasReview: false }), { action: 'lesson-day', label: '有正课 · 无需发送', disabled: true, done: false });
     assert.deepEqual(resolve({ copiedClock: '21:30', preset: '21:30' }), { action: 'copy-notice', label: '已复制 ✓ 21:30', disabled: false, done: true });
     assert.deepEqual(resolve({ afterLessonClock: '', preset: '21:30' }), { action: 'copy-notice', label: '复制会议通知', disabled: false, done: false });
@@ -469,4 +469,15 @@ test('复制无复习：按日期保存在本浏览器，刷新后仍可读到�
     assert.equal(board.isNoReviewCopied(store, '2026-12-28', '李启晨|baifendii'), false);
     assert.equal(board.isNoReviewCopied(null, '2026-12-27', '李启晨|baifendii'), false);
     assert.equal(board.NO_REVIEW_COPIED_STORAGE_KEY, 'anti-forgetting-no-review-copied-v1');
+});
+
+test('操作列配色：只有待复制是主色实心按钮；已复制/已排入/无需发送统一灰色可忽略；先填预设用提醒色', () => {
+    const html = source('schedule.html');
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.match(html, /\.daily-review-copy\.todo \{[^}]*var\(--primary-btn-bg\)[^}]*\}/, '待复制按钮应使用主色');
+    assert.match(html, /\.daily-review-copy\.done, \.daily-review-lesson-mark \{[^}]*background: transparent[^}]*\}/, '已完成与无需处理应共用灰色样式');
+    assert.match(html, /\.daily-review-copy\.need-preset \{[^}]*var\(--quota-warning-bg\)[^}]*\}/, '先填预设应使用提醒色');
+    assert.ok(!/action-btn\$\{state\.action === 'copy-notice' \? ' notice'/.test(ui), '两个复制按钮不再区分蓝/白');
+    assert.match(ui, /'need-preset'/);
+    assert.match(ui, /'todo'/);
 });

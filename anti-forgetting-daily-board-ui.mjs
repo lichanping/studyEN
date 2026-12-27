@@ -34,7 +34,7 @@ import {
     buildDailyReview,
     formatReviewHit,
     buildReviewNoticeMessage
-} from './anti-forgetting-daily-board.mjs?v=20261227-1';
+} from './anti-forgetting-daily-board.mjs?v=20261227-2';
 
 export { buildReviewNoticeMessage };
 
@@ -235,7 +235,7 @@ export function mountDailyReviewBoard({
         if (state.action === 'after-lesson' || state.action === 'lesson-day') {
             return `<span class="daily-review-lesson-mark ${state.action}">${escapeHtml(state.label)}</span>`;
         }
-        const classes = `action-btn${state.action === 'copy-notice' ? ' notice' : ''} daily-review-copy${state.done ? ' done' : ''}`;
+        const classes = `action-btn daily-review-copy ${state.done ? 'done' : state.disabled ? 'need-preset' : 'todo'}`;
         return `<button type="button" class="${classes}" data-action="${state.action}" data-key="${escapeHtml(row.key)}"${state.disabled ? ' disabled' : ''}>${escapeHtml(state.label)}</button>`;
     }
 
