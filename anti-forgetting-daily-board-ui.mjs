@@ -40,7 +40,7 @@ import {
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261227-5';
+} from './anti-forgetting-daily-board.mjs?v=20261227-6';
 
 export { buildReviewNoticeMessage };
 
@@ -467,6 +467,7 @@ export function mountDailyReviewBoard({
             <span class="end-time">→ ${end}</span>
             <span class="daily-review-muted">${Number(review.books) || 0} 册</span>
             ${conflictText}
+            <span class="daily-review-past-label"></span>
         </div>
         <div class="daily-review-card-actions">${actions}</div>`;
         return card;
@@ -620,6 +621,12 @@ export function mountDailyReviewBoard({
     }
     scheduleLists.forEach((list) => list.addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-action^="schedule-"]');
+        const pastCard = event.target.closest('.daily-review-schedule-card.lesson-past');
+        if (!button && pastCard) {
+            pastCard.classList.toggle('expanded');
+            window.dispatchEvent(new Event('schedule-review-cards-rendered'));
+            return;
+        }
         if (!button) return;
         const { date, key } = button.dataset;
         if (button.dataset.action === 'schedule-notify') {

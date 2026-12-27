@@ -53,3 +53,16 @@ testLessonDisplay();
 testHighlight();
 testScheduleHtmlUsesCompactLessons();
 console.log("test-schedule-lesson-display passed");
+
+function testPastReviewCardMatchesDoneLesson() {
+    assert.ok(!/\.daily-review-schedule-card\.lesson-past \{[^}]*opacity/.test(html), "已过的抗遗忘不再用半透明");
+    assert.match(html, /\.class-item\.daily-review-schedule-card\.lesson-past \{[^}]*background: var\(--chip\)/, "已过的抗遗忘与已过正课同样灰底");
+    assert.match(html, /\.daily-review-schedule-card\.lesson-past:not\(\.expanded\) \.daily-review-card-actions \{ display: none; \}/, "收起时隐藏发送通知/移除");
+    assert.match(html, /card\.querySelector\("\.daily-review-past-label"\)/, "刷新时写入「已过 HH:mm」");
+    const ui = fs.readFileSync(path.join(__dirname, "../anti-forgetting-daily-board-ui.mjs"), "utf8");
+    assert.match(ui, /class="daily-review-past-label"/);
+    assert.match(ui, /lesson-past[\s\S]{0,200}classList\.toggle\('expanded'\)/, "点击已过的抗遗忘可展开按钮");
+}
+
+testPastReviewCardMatchesDoneLesson();
+console.log("test-schedule-lesson-display past-card passed");

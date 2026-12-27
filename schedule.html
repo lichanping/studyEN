@@ -1209,7 +1209,10 @@
         .daily-review-lesson-mark { display: inline-block; padding: 5px 8px; font-size: 12.5px; white-space: nowrap; }
         .daily-review-copy:disabled { cursor: not-allowed; }
         .class-item.daily-review-schedule-card { background: rgba(122, 79, 160, 0.06); border: none; border-left: 4px solid #7a4fa0; border-radius: 6px; padding: 6px 10px; }
-        .class-item.daily-review-schedule-card.lesson-past { opacity: 0.55; }
+        .class-item.daily-review-schedule-card.lesson-past { background: var(--chip); border-left-color: transparent; border-radius: 10px; color: var(--subtle); cursor: pointer; }
+        .daily-review-past-label { display: none; margin-left: auto; font-weight: 700; font-size: 12.5px; color: var(--subtle); white-space: nowrap; }
+        .daily-review-schedule-card.lesson-past .daily-review-past-label { display: inline; }
+        .daily-review-schedule-card.lesson-past:not(.expanded) .daily-review-card-actions { display: none; }
         .daily-review-schedule-card .daily-review-schedule-tag { background: none; color: #7a4fa0; padding: 0; }
         .daily-review-schedule-card .daily-review-schedule-tag::before { content: "● "; }
         .daily-review-schedule-card .daily-review-platform { background: none; border: none; padding: 0; }
@@ -2935,6 +2938,8 @@ sourceId: 上课记录唯一标识（用于去重）</span>
             list.querySelectorAll(":scope > .daily-review-schedule-card").forEach((card) => {
                 const state = display.resolveLessonDisplay({ dateRelation, active: true, startClock: card.dataset.start || "", endClock: card.dataset.end || "", nowMinutes });
                 card.classList.toggle("lesson-past", state.mode !== "upcoming");
+                const pastLabel = card.querySelector(".daily-review-past-label");
+                if (pastLabel) pastLabel.textContent = state.mode === "upcoming" ? "" : `${state.label} ${card.classList.contains("expanded") ? "▾" : "▸"}`;
             });
         });
     }
@@ -3635,7 +3640,7 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-5';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261227-6';
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);
