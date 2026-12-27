@@ -7,6 +7,15 @@ import {
     REVIEW_SCHEDULE_STORAGE_KEY,
     REVIEW_DURATION_STORAGE_KEY,
     PRESET_TIMES_STORAGE_KEY,
+    NO_REVIEW_COPIED_STORAGE_KEY,
+    findAfterLessonClock,
+    buildAfterLessonReviews,
+    markNoReviewCopied,
+    isNoReviewCopied,
+    resolveReviewTimeCell,
+    BOARD_COLLAPSED_STORAGE_KEY,
+    countPendingActions,
+    resolveBoardCollapsed,
     normalizeReviewDuration,
     normalizePresetClock,
     setPresetTime,
@@ -29,7 +38,7 @@ import {
     buildDailyReview,
     formatReviewHit,
     buildReviewNoticeMessage
-} from './anti-forgetting-daily-board.mjs?v=20261226-3';
+} from './anti-forgetting-daily-board.mjs?v=20261227-4';
 
 export { buildReviewNoticeMessage };
 
@@ -120,8 +129,11 @@ export function mountDailyReviewBoard({
     const durationInput = document.getElementById('dailyReviewDuration');
     const scheduleLists = ['todayList', 'tomorrowList'].map((id) => document.getElementById(id)).filter(Boolean);
     const normalizeName = (name) => aliasApi?.normalizeStudentName?.(name) || String(name || '').trim();
-    const copiedState = new Map();
     let currentRows = [];
+    let currentLessons = [];
+    let currentSummary = null;
+    let autoCollapse = true;
+    const toggleButton = document.getElementById('dailyReviewToggle');
     let lxllResult = null;
 
     const platformName = (platformId) => meetingConfig?.getPlatformDisplayName?.(platformId) || platformId;
@@ -132,6 +144,19 @@ export function mountDailyReviewBoard({
 
     function loadPresets() {
         return readJson(storage, PRESET_TIMES_STORAGE_KEY) || {};
+    }
+
+    function loadNoReviewCopied() {
+        return readJson(storage, NO_REVIEW_COPIED_STORAGE_KEY) || {};
+    }
+
+    function readTodayLessons() {
+        const list = scheduleLists.find((item) => item.dataset.date === getTargetDate());
+        return list ? readLessons(list) : [];
+    }
+
+    function getAfterLessonClock(row) {
+        return findAfterLessonClock(currentLessons, row.name, normalizeName);
     }
 
     function loadRules() {
@@ -158,13 +183,30 @@ export function mountDailyReviewBoard({
         return merged;
     }
 
+    function getPendingCount(date) {
+        return countPendingActions(currentRows.map((row) => getRowState(row, date)));
+    }
+
+    function applyCollapsed(collapsed) {
+        board.classList.toggle('collapsed', collapsed);
+        if (toggleButton) {
+            toggleButton.textContent = collapsed ? '▸' : '▾';
+            toggleButton.setAttribute('aria-expanded', String(!collapsed));
+        }
+    }
+
     function renderSummary(date, summary) {
         const [year, month, day] = date.split('-').map(Number);
         const weekday = WEEKDAYS.charAt(new Date(year, month - 1, day).getDay());
+        const pending = getPendingCount(date);
         summaryEl.innerHTML = `
             <span class="pill">${date.slice(5)} 周${weekday}</span>
+            ${pending ? `<span class="pill daily-review-pending">待处理 ${pending}</span>` : '<span class="pill daily-review-pill-ok">全部处理完 ✓</span>'}
             <span class="pill daily-review-pill-ok">有复习 ${summary.reviewStudents} 人 · 共 ${summary.books} 册</span>
             <span class="pill">无复习 ${summary.noReviewStudents} 人</span>`;
+        if (autoCollapse) {
+            applyCollapsed(resolveBoardCollapsed({ stored: readJson(storage, BOARD_COLLAPSED_STORAGE_KEY), date, pending }));
+        }
         sourceEl.textContent = `名单：排课学生管理全部学员（全平台、全课型、正常 + 停排）− 隐藏学生 ± 手动调整 · 共 ${summary.total} 人`;
     }
 
@@ -204,21 +246,33 @@ export function mountDailyReviewBoard({
         return `<span class="daily-review-platform platform-${escapeHtml(platformId)}">${escapeHtml(platformName(platformId))}</span>`;
     }
 
-    function renderAction(row, date) {
-        const state = resolveReviewRowAction({
+    function getRowState(row, date) {
+        return resolveReviewRowAction({
             hasReview: row.hasReview,
             preset: loadPresets()[row.key],
             meetingConfigured: Boolean(meetingConfig.getAntiForgettingMeetingIdByPlatform(row.platform)),
             copiedClock: row.hasReview ? loadSchedule()[date]?.[row.key]?.clock || '' : '',
-            noReviewCopied: copiedState.get(`${date}|${row.key}`)
+            noReviewCopied: isNoReviewCopied(loadNoReviewCopied(), date, row.key),
+            afterLessonClock: getAfterLessonClock(row)
         });
+    }
+
+    function renderAction(row, date) {
+        const state = getRowState(row, date);
         if (state.action === 'meeting-missing') return `<span class="daily-review-status warn">${state.label}</span>`;
-        const classes = `action-btn${state.action === 'copy-notice' ? ' notice' : ''} daily-review-copy${state.done ? ' done' : ''}`;
+        if (state.action === 'after-lesson' || state.action === 'lesson-day') {
+            return `<span class="daily-review-lesson-mark ${state.action}">${escapeHtml(state.label)}</span>`;
+        }
+        const classes = `action-btn daily-review-copy ${state.done ? 'done' : state.disabled ? 'need-preset' : 'todo'}`;
         return `<button type="button" class="${classes}" data-action="${state.action}" data-key="${escapeHtml(row.key)}"${state.disabled ? ' disabled' : ''}>${escapeHtml(state.label)}</button>`;
     }
 
     function renderPreset(row) {
-        const preset = normalizePresetClock(loadPresets()[row.key]);
+        const cell = resolveReviewTimeCell({ hasReview: row.hasReview, afterLessonClock: getAfterLessonClock(row), preset: loadPresets()[row.key] });
+        const preset = cell.preset;
+        if (cell.mode === 'after-lesson') {
+            return `<span class="daily-review-after">课后 ${escapeHtml(cell.clock)}</span>${preset ? `<span class="daily-review-preset-sub">预设 ${preset}</span>` : ''}`;
+        }
         return `<input type="time" class="daily-review-preset${preset ? ' set' : ''}" data-action="preset-time" data-key="${escapeHtml(row.key)}" value="${preset}" aria-label="${escapeHtml(row.name)} 预设复习时间">`;
     }
 
@@ -245,7 +299,7 @@ export function mountDailyReviewBoard({
             </tr>`;
         }).join('');
         tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
-            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>预设</th><th>操作</th></tr></thead>
+            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>复习时间</th><th>操作</th></tr></thead>
             <tbody>${body}</tbody>
         </table>`;
     }
@@ -322,6 +376,7 @@ export function mountDailyReviewBoard({
 
     function render() {
         const date = getTargetDate();
+        currentLessons = readTodayLessons();
         const { rows, summary } = buildDailyReview({
             entries: getEntries(),
             overrides: loadOverrides(),
@@ -333,10 +388,12 @@ export function mountDailyReviewBoard({
             platformReviews: lxllResult ? { [LXLL_PLATFORM_ID]: lxllResult } : undefined
         });
         currentRows = rows;
+        currentSummary = summary;
         renderSummary(date, summary);
         renderPlatformStatus(rows, summary, lxllResult);
         renderTable(rows, date);
         if (!listEditor.hidden) renderListEditor();
+        renderScheduleCards();
         if (!lxllResult && rows.some((row) => row.platform === LXLL_PLATFORM_ID)) loadLxllReviews();
     }
 
@@ -362,10 +419,9 @@ export function mountDailyReviewBoard({
                 key: row.key, name: row.name, platform: row.platform, clock, duration: getReviewDuration(), books: row.bookCount
             }));
         } else {
-            copiedState.set(`${date}|${row.key}`, true);
+            storage.setItem(NO_REVIEW_COPIED_STORAGE_KEY, JSON.stringify(markNoReviewCopied(loadNoReviewCopied(), date, row.key)));
         }
         render();
-        renderScheduleCards();
     }
 
     function getReviewDuration() {
@@ -394,22 +450,24 @@ export function mountDailyReviewBoard({
     function buildScheduleCard(item, date) {
         const { review, end, conflict } = item;
         const card = document.createElement('div');
-        card.className = 'class-item daily-review-schedule-card';
+        card.className = `class-item daily-review-schedule-card${review.auto ? ' after-lesson' : ''}`;
         card.dataset.reviewKey = review.key;
+        const actions = review.auto
+            ? '<span class="daily-review-muted">无需通知</span>'
+            : `<button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
+            <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>`;
         const conflictText = conflict ? `<span class="daily-review-tag warn">⚠️ 与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠</span>` : '';
         card.innerHTML = `<div class="class-main">
             <span class="time">${escapeHtml(review.clock)}</span>
             <span class="daily-review-schedule-tag">抗遗忘</span>
+            ${review.auto ? '<span class="daily-review-after-tag">课后</span>' : ''}
             <span class="student">${escapeHtml(review.name)}</span>
             ${renderPlatformChip(review.platform)}
             <span class="end-time">→ ${end}</span>
             <span class="daily-review-muted">${Number(review.books) || 0} 册</span>
             ${conflictText}
         </div>
-        <div class="daily-review-card-actions">
-            <button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
-            <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>
-        </div>`;
+        <div class="daily-review-card-actions">${actions}</div>`;
         return card;
     }
 
@@ -430,7 +488,15 @@ export function mountDailyReviewBoard({
         scheduleLists.forEach((list) => {
             list.querySelectorAll('.daily-review-schedule-card').forEach((card) => card.remove());
             const date = list.dataset.date;
-            const reviews = date ? listScheduledReviews(schedule, date) : [];
+            const copiedReviews = date ? listScheduledReviews(schedule, date) : [];
+            const afterLessonReviews = date && date === getTargetDate() ? buildAfterLessonReviews({
+                rows: currentRows,
+                lessons: readLessons(list),
+                copiedKeys: copiedReviews.map((review) => review.key),
+                duration: getReviewDuration(),
+                normalizeName
+            }) : [];
+            const reviews = [...copiedReviews, ...afterLessonReviews];
             renderTitlePill(list, reviews);
             if (!reviews.length) {
                 if (!list.children.length) list.innerHTML = '<div class="empty">这一天没有排课。</div>';
@@ -475,8 +541,13 @@ export function mountDailyReviewBoard({
         if (!button || !board.contains(button)) return;
         const action = button.dataset.action || button.id;
         const row = currentRows.find((item) => item.key === button.dataset.key);
+        autoCollapse = false;
 
-        if (action === 'copy-notice' || action === 'copy-no-review') {
+        if (action === 'dailyReviewToggle') {
+            const collapsed = !board.classList.contains('collapsed');
+            applyCollapsed(collapsed);
+            storage.setItem(BOARD_COLLAPSED_STORAGE_KEY, JSON.stringify({ date: getTargetDate(), collapsed }));
+        } else if (action === 'copy-notice' || action === 'copy-no-review') {
             if (row) copyForRow(row, action);
         } else if (action === 'dailyReviewRefreshButton') {
             lxllResult = null;
@@ -525,12 +596,15 @@ export function mountDailyReviewBoard({
         const row = currentRows.find((item) => item.key === key);
         const cell = input.closest('tr')?.querySelector('.daily-review-action');
         if (row && cell) cell.innerHTML = renderAction(row, getTargetDate());
+        autoCollapse = false;
+        if (currentSummary) renderSummary(getTargetDate(), currentSummary);
     });
     if (durationInput) {
         durationInput.value = String(normalizeReviewDuration(storage.getItem(REVIEW_DURATION_STORAGE_KEY)));
         durationInput.addEventListener('change', () => {
             durationInput.value = String(getReviewDuration());
             storage.setItem(REVIEW_DURATION_STORAGE_KEY, durationInput.value);
+            renderScheduleCards();
         });
     }
     scheduleLists.forEach((list) => list.addEventListener('click', async (event) => {
@@ -546,11 +620,9 @@ export function mountDailyReviewBoard({
         }
         saveSchedule(removeScheduledReview(loadSchedule(), date, key));
         render();
-        renderScheduleCards();
     }));
-    window.addEventListener('schedule-updated', renderScheduleCards);
-    window.addEventListener('schedule-lesson-time-changed', renderScheduleCards);
-    renderScheduleCards();
+    window.addEventListener('schedule-updated', render);
+    window.addEventListener('schedule-lesson-time-changed', render);
     render();
     return { refresh: render };
 }
