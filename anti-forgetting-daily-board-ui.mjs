@@ -324,7 +324,7 @@ export function mountDailyReviewBoard({
             : '';
         const body = pending.map((row) => renderFullRow(row, false)).join('') + divider + settled.map(renderSettledRow).join('');
         tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
-            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课（日期 · 课型 · 第几次）</th><th>复习时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课</th><th>复习时间</th><th>操作</th></tr></thead>
             <tbody>${body}</tbody>
         </table>`;
     }

@@ -583,3 +583,11 @@ test('看板压缩：标题一行小按钮、名单说明移进名单编辑器�
     assert.match(ui, /expandedKeys/, '灰色行可展开');
     assert.match(ui, /名单：排课学生管理全部学员/, '名单说明保留在编辑器里');
 });
+
+test('看板半屏不溢出：来源课表头缩短，窄屏单行来源课更窄', () => {
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.match(ui, /<th>来源课<\/th>/);
+    const html = source('schedule.html');
+    const narrow = html.slice(html.indexOf('@media (max-width: 900px)', html.indexOf('.daily-review-settled-label')));
+    assert.match(narrow.slice(0, 800), /\.daily-review-sources-line \{ max-width: 140px; \}/);
+});
