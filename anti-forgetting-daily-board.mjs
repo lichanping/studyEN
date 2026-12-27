@@ -8,6 +8,7 @@ export const REVIEW_SCHEDULE_STORAGE_KEY = 'anti-forgetting-review-schedule-v1';
 export const REVIEW_DURATION_STORAGE_KEY = 'anti-forgetting-review-duration-v1';
 export const DEFAULT_REVIEW_DURATION = 5;
 export const PRESET_TIMES_STORAGE_KEY = 'anti-forgetting-preset-times-v1';
+export const NO_REVIEW_COPIED_STORAGE_KEY = 'anti-forgetting-no-review-copied-v1';
 const REVIEW_SCHEDULE_KEEP_DAYS = 7;
 export const REVIEW_KIND_LABELS = Object.freeze({ regular: '正课', trial: '体验课' });
 export const LXLL_PLATFORM_ID = 'lixiaolaila';
@@ -340,7 +341,12 @@ export function setPresetTime(presets, key, clock) {
     return next;
 }
 
-export function resolveReviewRowAction({ hasReview, preset, meetingConfigured, copiedClock, noReviewCopied }) {
+export function resolveReviewRowAction({ hasReview, preset, meetingConfigured, copiedClock, noReviewCopied, afterLessonClock }) {
+    if (afterLessonClock && !(hasReview && copiedClock)) {
+        return hasReview
+            ? { action: 'after-lesson', label: '📌 课后复习 · 已排入', disabled: true, done: false }
+            : { action: 'lesson-day', label: '有正课 · 无需发送', disabled: true, done: false };
+    }
     if (!hasReview) {
         return { action: 'copy-no-review', label: noReviewCopied ? '已复制 ✓' : '复制无复习', disabled: false, done: Boolean(noReviewCopied) };
     }
@@ -406,4 +412,44 @@ export function planReviewCards(lessons, reviews) {
             conflict: conflict ? { student: conflict.student, start: conflict.start, end: conflict.end } : null
         };
     });
+}
+
+export function findAfterLessonClock(lessons, name, normalizeName = (value) => String(value || '').trim()) {
+    const target = normalizeName(name);
+    let latest = null;
+    (Array.isArray(lessons) ? lessons : []).forEach((lesson) => {
+        if (!lesson.active || normalizeName(lesson.student) !== target) return;
+        const start = clockToMinutes(lesson.start);
+        const end = clockToMinutes(lesson.end);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+        const endMinutes = end <= start ? end + 1440 : end;
+        if (!latest || endMinutes > latest.endMinutes) latest = { endMinutes, clock: lesson.end };
+    });
+    return latest ? latest.clock : '';
+}
+
+export function buildAfterLessonReviews({ rows, lessons, copiedKeys = [], duration, normalizeName }) {
+    const copied = new Set(copiedKeys);
+    return (Array.isArray(rows) ? rows : []).filter((row) => row.hasReview && !copied.has(row.key)).map((row) => {
+        const clock = findAfterLessonClock(lessons, row.name, normalizeName);
+        return clock ? {
+            key: row.key, name: row.name, platform: row.platform, clock,
+            duration: normalizeReviewDuration(duration), books: row.bookCount, auto: true
+        } : null;
+    }).filter(Boolean);
+}
+
+export function markNoReviewCopied(store, date, key) {
+    const cutoff = parseYmd(date);
+    const next = {};
+    Object.entries(store && typeof store === 'object' ? store : {}).forEach(([day, keys]) => {
+        const parsed = parseYmd(day);
+        if (parsed && cutoff && (cutoff.utc - parsed.utc) / DAY_MS <= REVIEW_SCHEDULE_KEEP_DAYS) next[day] = { ...keys };
+    });
+    next[date] = { ...(next[date] || {}), [key]: true };
+    return next;
+}
+
+export function isNoReviewCopied(store, date, key) {
+    return Boolean(store && typeof store === 'object' && store[date]?.[key]);
 }

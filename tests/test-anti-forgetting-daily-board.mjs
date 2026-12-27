@@ -408,3 +408,65 @@ test('课表抗遗忘卡片「发送通知」：按卡片的时间和学员平�
         board.buildReviewNoticeMessage('15:20', '#腾讯会议：684-1587-8369')
     );
 });
+
+test('课后时间：取该学员今天最后一节有效正课的结束时间；请假/停排、无时间、他人课不算；跨零点按顺延比较', () => {
+    const lessons = [
+        { student: '胡贝妮', start: '10:00', end: '11:00', active: true },
+        { student: '小明哥', start: '15:00', end: '16:00', active: true },
+        { student: '小明', start: '19:00', end: '20:00', active: true },
+        { student: '李启晨', start: '16:00', end: '17:00', active: false },
+        { student: '王展晨', start: '', end: '', active: true },
+        { student: '杨开迪', start: '23:30', end: '00:30', active: true },
+        { student: '杨开迪', start: '21:00', end: '22:00', active: true }
+    ];
+    const find = (name) => board.findAfterLessonClock(lessons, name, normalizeName);
+    assert.equal(find('胡贝妮'), '11:00');
+    assert.equal(find('小明'), '20:00', '别名合并后取最后一节');
+    assert.equal(find('李启晨'), '', '请假/停排不算');
+    assert.equal(find('王展晨'), '', '没有时间不算');
+    assert.equal(find('杨开迪'), '00:30', '跨零点的课结束更晚');
+    assert.equal(find('朱毅烜'), '');
+});
+
+test('行操作：有正课当天不发送——有复习显示「课后复习 · 已排入」，无复习显示「有正课 · 无需发送」；已手动复制的以复制为准', () => {
+    const resolve = (overrides) => board.resolveReviewRowAction({
+        hasReview: true, preset: '', meetingConfigured: true, copiedClock: '', noReviewCopied: false, afterLessonClock: '16:00', ...overrides
+    });
+    assert.deepEqual(resolve(), { action: 'after-lesson', label: '📌 课后复习 · 已排入', disabled: true, done: false });
+    assert.deepEqual(resolve({ hasReview: false }), { action: 'lesson-day', label: '有正课 · 无需发送', disabled: true, done: false });
+    assert.deepEqual(resolve({ copiedClock: '21:30', preset: '21:30' }), { action: 'copy-notice', label: '已复制 ✓ 21:30', disabled: false, done: true });
+    assert.deepEqual(resolve({ afterLessonClock: '', preset: '21:30' }), { action: 'copy-notice', label: '复制会议通知', disabled: false, done: false });
+});
+
+test('课后复习列表：有复习+有正课+未手动复制的学员，按课后时间生成，带 auto 标记与时长、册数', () => {
+    const rows = [
+        { key: '胡贝妮|lixiaolaila', name: '胡贝妮', platform: 'lixiaolaila', hasReview: true, bookCount: 1 },
+        { key: '杨开迪|baifendii', name: '杨开迪', platform: 'baifendii', hasReview: true, bookCount: 4 },
+        { key: '何浩然|lixiaolaila', name: '何浩然', platform: 'lixiaolaila', hasReview: true, bookCount: 1 },
+        { key: '李启晨|baifendii', name: '李启晨', platform: 'baifendii', hasReview: false, bookCount: 0 },
+        { key: '朱毅烜|baifendii', name: '朱毅烜', platform: 'baifendii', hasReview: true, bookCount: 1 }
+    ];
+    const lessons = [
+        { student: '胡贝妮', start: '10:00', end: '11:00', active: true },
+        { student: '何浩然', start: '15:00', end: '16:00', active: true },
+        { student: '李启晨', start: '16:00', end: '17:00', active: true },
+        { student: '杨开迪', start: '21:30', end: '22:30', active: true }
+    ];
+    const reviews = board.buildAfterLessonReviews({ rows, lessons, copiedKeys: ['何浩然|lixiaolaila'], duration: 10, normalizeName });
+    assert.deepEqual(reviews, [
+        { key: '胡贝妮|lixiaolaila', name: '胡贝妮', platform: 'lixiaolaila', clock: '11:00', duration: 10, books: 1, auto: true },
+        { key: '杨开迪|baifendii', name: '杨开迪', platform: 'baifendii', clock: '22:30', duration: 10, books: 4, auto: true }
+    ]);
+    const plan = board.planReviewCards(lessons, reviews);
+    assert.deepEqual(plan.map((item) => [item.review.name, item.beforeIndex, item.conflict]), [['胡贝妮', 1, null], ['杨开迪', 4, null]],
+        '下课即开始：排在这节课之后，相接不算重叠');
+});
+
+test('复制无复习：按日期保存在本浏览器，刷新后仍可读到；只保留近 7 天', () => {
+    let store = board.markNoReviewCopied({ '2026-12-10': { 'x|baifendii': true } }, '2026-12-27', '李启晨|baifendii');
+    assert.equal(store['2026-12-10'], undefined);
+    assert.equal(board.isNoReviewCopied(store, '2026-12-27', '李启晨|baifendii'), true);
+    assert.equal(board.isNoReviewCopied(store, '2026-12-28', '李启晨|baifendii'), false);
+    assert.equal(board.isNoReviewCopied(null, '2026-12-27', '李启晨|baifendii'), false);
+    assert.equal(board.NO_REVIEW_COPIED_STORAGE_KEY, 'anti-forgetting-no-review-copied-v1');
+});
