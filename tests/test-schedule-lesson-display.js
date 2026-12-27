@@ -1,7 +1,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { resolveLessonDisplay, pickHighlightLesson, compareYmd } = require("../schedule-lesson-display.js");
+const { resolveLessonDisplay, pickHighlightLesson, compareYmd, formatLocalYmd } = require("../schedule-lesson-display.js");
 
 const html = fs.readFileSync(path.join(__dirname, "../schedule.html"), "utf8");
 const at = (clock) => { const [h, m] = clock.split(":").map(Number); return h * 60 + m; };
@@ -32,6 +32,7 @@ function testHighlight() {
     assert.strictEqual(compareYmd("2026-12-27", "2026-12-27"), 0);
     assert.strictEqual(compareYmd("2026-12-26", "2026-12-27"), -1);
     assert.strictEqual(compareYmd("2026-12-28", "2026-12-27"), 1);
+    assert.strictEqual(formatLocalYmd(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
 }
 
 function testScheduleHtmlUsesCompactLessons() {
@@ -40,6 +41,9 @@ function testScheduleHtmlUsesCompactLessons() {
     assert.match(html, /lesson-platform platform-/, "平台改为彩色文字");
     assert.match(html, /lesson-summary/, "课卡有收起后的单行摘要");
     assert.match(html, /function refreshLessonDisplay\(/);
+    const refreshBody = html.slice(html.indexOf("function refreshLessonDisplay("), html.indexOf("window.addEventListener(\"schedule-review-cards-rendered\""));
+    assert.ok(!refreshBody.includes("getTodayYmd"), "getTodayYmd 在另一个 script 块里，不能在这里调用");
+    assert.match(refreshBody, /display\.formatLocalYmd\(now\)/);
     assert.match(html, /setInterval\(\(\) => refreshLessonDisplay\([^)]*\), 60 \* 1000\)/, "每分钟刷新已过/下一节");
     assert.match(html, /\.class-item\.lesson-done:not\(\.expanded\) > \.class-main/, "收起时隐藏完整行和按钮");
 }

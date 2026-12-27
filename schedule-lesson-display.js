@@ -7,6 +7,10 @@
         return Number(match[1]) * 60 + Number(match[2]);
     }
 
+    function formatLocalYmd(date) {
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+    }
+
     function compareYmd(left, right) {
         if (left === right) return 0;
         return String(left) < String(right) ? -1 : 1;
@@ -40,6 +44,7 @@
     var api = {
         clockToMinutes: clockToMinutes,
         compareYmd: compareYmd,
+        formatLocalYmd: formatLocalYmd,
         resolveLessonDisplay: resolveLessonDisplay,
         pickHighlightLesson: pickHighlightLesson
     };
