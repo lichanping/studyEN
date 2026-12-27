@@ -482,7 +482,7 @@ export function mountDailyReviewBoard({
         card.dataset.end = end;
         const actions = `<button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
             <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>`;
-        const conflictText = conflict ? `<span class="daily-review-tag warn">⚠️ 与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠</span>` : '';
+        const conflictText = conflict ? `<span class="daily-review-tag warn" title="与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠">⚠️ 与${escapeHtml(conflict.student)}重叠</span>` : '';
         card.innerHTML = `<div class="class-main">
             <span class="time">${escapeHtml(review.clock)}</span>
             <span class="daily-review-schedule-tag">抗遗忘</span>
