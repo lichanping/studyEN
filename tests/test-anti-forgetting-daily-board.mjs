@@ -523,3 +523,19 @@ test('排课页：抗遗忘看板有折叠按钮和正文容器；同步密钥�
     }
     assert.match(html, /<details class="sync-bar" id="syncBar">\s*<summary[^>]*>🔑 跨设备同步<\/summary>/);
 });
+
+test('课后抗遗忘挂在正课卡片里：找到该学员结束最晚的有效正课序号；课表卡片样式去掉虚线框', () => {
+    const lessons = [
+        { student: '杨开迪', start: '19:00', end: '20:00', active: true },
+        { student: '胡贝妮', start: '10:00', end: '11:00', active: true },
+        { student: '杨开迪', start: '21:30', end: '22:30', active: true },
+        { student: '杨开迪', start: '23:00', end: '23:30', active: false }
+    ];
+    assert.equal(board.findAfterLessonIndex(lessons, '杨开迪', normalizeName), 2);
+    assert.equal(board.findAfterLessonIndex(lessons, '朱毅烜', normalizeName), -1);
+    const ui = source('anti-forgetting-daily-board-ui.mjs');
+    assert.match(ui, /daily-review-after-line/, '课后复习渲染为正课里的一行');
+    assert.match(ui, /schedule-review-cards-rendered/, '渲染后通知排课页刷新已过状态');
+    const html = source('schedule.html');
+    assert.ok(!/\.class-item\.daily-review-schedule-card \{[^}]*dashed/.test(html), '抗遗忘卡片不再用虚线框');
+});
