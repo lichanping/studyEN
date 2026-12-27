@@ -3066,11 +3066,11 @@ sourceId: 上课记录唯一标识（用于去重）</span>
                     const disabled = isEntryDisabled(it);
                     const rowCourse = resolveCourse(it, dayDate);
                     const rowDuration = resolveDurationMinutes(it, dayDate);
-                    const rowStatus = disabled ? '已停排' : (cancelled ? '已请假' : '正常');
+                    const rowStatus = disabled ? '已停排' : (cancelled ? '已请假' : '');
                     return '<div class="mini-item' + (cancelled ? ' cancelled' : '') + (disabled ? ' disabled-entry' : '') + '">' +
                         '<strong>' + getDisplayTimeText(it, dayDate) + '</strong><br>' +
                         it.student + ' · ' + rowCourse + ' · ' + toHoursText(rowDuration) +
-                        '<br><span class="mini-status">' + rowStatus + '</span>' +
+                        (rowStatus ? '<br><span class="mini-status">' + rowStatus + '</span>' : '') +
                         '</div>';
                 }).join("")
                 : '<div class="empty">无排课</div>';

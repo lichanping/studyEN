@@ -66,3 +66,13 @@ function testPastReviewCardMatchesDoneLesson() {
 
 testPastReviewCardMatchesDoneLesson();
 console.log("test-schedule-lesson-display past-card passed");
+
+function testWeekViewHidesNormalStatus() {
+    const weekStart = html.indexOf("function renderWeek(");
+    const weekBody = html.slice(weekStart, html.indexOf("\n    function ", weekStart + 30));
+    assert.ok(!weekBody.includes("'正常'"), "本周视图不再显示「正常」");
+    assert.match(weekBody, /rowStatus \? '<br><span class="mini-status">' \+ rowStatus \+ '<\/span>' : ''/, "只在请假/停排时显示状态行");
+}
+
+testWeekViewHidesNormalStatus();
+console.log("test-schedule-lesson-display week passed");
