@@ -66,3 +66,23 @@ function testPastReviewCardMatchesDoneLesson() {
 
 testPastReviewCardMatchesDoneLesson();
 console.log("test-schedule-lesson-display past-card passed");
+
+function testWeekViewHidesNormalStatus() {
+    const weekStart = html.indexOf("function renderWeek(");
+    const weekBody = html.slice(weekStart, html.indexOf("\n    function ", weekStart + 30));
+    assert.ok(!weekBody.includes("'正常'"), "本周视图不再显示「正常」");
+    assert.match(weekBody, /rowStatus \? '<br><span class="mini-status">' \+ rowStatus \+ '<\/span>' : ''/, "只在请假/停排时显示状态行");
+}
+
+testWeekViewHidesNormalStatus();
+console.log("test-schedule-lesson-display week passed");
+
+function testCompactCards() {
+    assert.match(html, /\.class-main > \.time:has\(\+ \.inline-time-input\) \{ display: none; \}/, "正课卡片不重复显示时间");
+    assert.match(html, /\.daily-review-schedule-card \.class-main \{ flex: 1 1 0; min-width: 0;/, "抗遗忘细条按钮与内容同一行");
+    const ui = fs.readFileSync(path.join(__dirname, "../anti-forgetting-daily-board-ui.mjs"), "utf8");
+    assert.match(ui, /title="与 \$\{escapeHtml\(conflict\.student\)\} \$\{conflict\.start\}–\$\{conflict\.end\} 重叠">⚠️ 与\$\{escapeHtml\(conflict\.student\)\}重叠</, "重叠提示缩短，详情放悬停");
+}
+
+testCompactCards();
+console.log("test-schedule-lesson-display compact passed");
