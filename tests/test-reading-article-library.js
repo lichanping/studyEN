@@ -14,8 +14,13 @@ const {
 
 function testBuildAlbumTabsShouldExposeConfiguredAlbumsWithAbbr() {
     const tabs = buildAlbumTabs(ALBUM_CONFIG);
-    assert.strictEqual(tabs.length, 6);
-    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["R50", "W25", "CJ", "ZK", "WC", "GY"]);
+    assert.strictEqual(tabs.length, 7);
+    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["R20", "R50", "W25", "CJ", "ZK", "WC", "GY"]);
+
+    const advancedAlbum = tabs.find((item) => item.id === "adv20");
+    assert.ok(advancedAlbum, "高级中阶阅读20篇 album should be exposed");
+    assert.strictEqual(advancedAlbum.title, "高级中阶阅读20篇");
+    assert.strictEqual(advancedAlbum.folder, "user_data/!【5.0】【高级】-中阶-阅读20篇");
 
     const clozeAlbum = tabs.find((item) => item.id === "midCloze25");
     assert.ok(clozeAlbum, "中阶完形填空25篇 album should be exposed");
@@ -60,6 +65,17 @@ function testManifestShouldIncludeAllMidClozeArticles() {
     assert.ok(album, "中阶完形填空25篇 should be present in manifest");
     assert.strictEqual(album.count, 25);
     assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 25 }, (_, index) => index + 1));
+}
+
+function testManifestShouldIncludeAllAdvancedReadingArticles() {
+    const manifestPath = path.resolve(__dirname, "../reading-articles/manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const album = manifest.albums.find((item) => item.id === "adv20");
+
+    assert.ok(album, "高级中阶阅读20篇 should be present in manifest");
+    assert.strictEqual(manifest.albums[0].id, "adv20");
+    assert.strictEqual(album.count, 20);
+    assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 20 }, (_, index) => index + 1));
 }
 
 function testBuildShareUrlShouldAttachAlbumAndArticle() {
@@ -109,6 +125,7 @@ function run() {
     testBuildAlbumTabsShouldExposeConfiguredAlbumsWithAbbr();
     testBuildArticleEntriesShouldKeepOnlyTxtAudioPairsAndSortByChapter();
     testManifestShouldIncludeAllMidClozeArticles();
+    testManifestShouldIncludeAllAdvancedReadingArticles();
     testBuildShareUrlShouldAttachAlbumAndArticle();
     testFilterArticlesShouldMatchTitleCaseInsensitive();
     testBuildProgressKeyShouldBeStable();
