@@ -10,7 +10,7 @@
     <script src="./meeting-config.js"></script>
     <script src="./student-name-alias.js"></script>
     <script type="module">
-        import * as commonFunctions from './commonFunctions.js?v=20260428-1';
+        import * as commonFunctions from './commonFunctions.js?v=20260714-1';
         commonFunctions.checkLoginStatus();
     </script>
     <style>
@@ -288,6 +288,57 @@
         .tts-prefix-panel textarea {
             min-height: 80px;
         }
+        .today-review-switcher {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        .today-review-switcher .switcher-title {
+            font-weight: 700;
+            color: #7a4fa0;
+        }
+        .today-review-switcher button {
+            margin: 0;
+            padding: 4px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--panel-border);
+            background-color: transparent;
+            box-shadow: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .today-review-switcher button:hover {
+            transform: none;
+        }
+        .today-review-switcher button.active {
+            background-color: #7a4fa0;
+            border-color: #7a4fa0;
+            color: #fff;
+        }
+        .today-review-switcher .switcher-clock {
+            margin-left: 4px;
+            font-weight: 500;
+            opacity: 0.75;
+        }
+        .today-review-switcher .switcher-filled {
+            margin-left: 4px;
+            font-size: 12px;
+            color: #3f8f5a;
+        }
+        .today-review-switcher button.active .switcher-filled {
+            color: #d7f5df;
+        }
+        @media (prefers-color-scheme: dark) {
+            .today-review-switcher .switcher-title { color: #c9a7ef; }
+            .today-review-switcher .switcher-filled { color: #9fe0b0; }
+        }
     </style>
 </head>
 <body>
@@ -301,6 +352,8 @@
         <button id="wordSelfCheckButton" type="button">单词自检</button>
         <button id="yangKaidiWordReviewButton" type="button">杨开迪单词复习</button>
     </div>
+
+    <div id="todayReviewSwitcher" class="today-review-switcher" hidden></div>
 
 
     <div class="panel">
@@ -318,7 +371,7 @@
             <button id="sendAntiForgettingNoticeButton" type="button">发送复习通知</button>
             <button id="noReviewTodayButton" type="button">今日无复习</button>
         </div>
-        <div id="noReviewTodayNames" class="hint">支持右键粘贴；勾选 BFD 额外计费后，本次复习费用会计入工资统计。切换学员会自动清空表单。重点语言点和语言点实战区按“每个非空行=1条”自动计入复习词数。</div>
+        <div id="noReviewTodayNames" class="hint">支持右键粘贴；勾选 BFD 额外计费后，本次复习费用会计入工资统计。切换学员会自动暂存已填内容（当天有效）。重点语言点和语言点实战区按“每个非空行=1条”自动计入复习词数。</div>
     </div>
 
     <div class="panel">
@@ -434,6 +487,20 @@
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260714-1';
     import { formatBeijingDateTimeLocal } from './bfd-extra-review-fee.mjs';
+    import {
+        BASE_STUDENTS_STORAGE_KEY,
+        DRAFTS_STORAGE_KEY,
+        TODAY_REVIEWS_STORAGE_KEY,
+        buildBaseStudentList,
+        buildRecordUrl,
+        draftKey,
+        hasDraft,
+        loadDraft,
+        parseRecordParams,
+        pickStudentOption,
+        readTodayReviews,
+        saveDraft
+    } from './anti-forgetting-quick-entry.mjs?v=20261229-1';
 
     const SCHEDULE_CONFIG_OVERRIDE_KEY = 'schedule-config-override-v1';
     const CUSTOM_STUDENTS_STORAGE_KEY = 'custom-students-v1';
@@ -450,12 +517,26 @@
     }
 
     function getCurrentPlatformId() {
+        if (pagePlatformId) return pagePlatformId;
         try {
             return normalizePlatformId(localStorage.getItem(CURRENT_PLATFORM_STORAGE_KEY));
         } catch (_) {
             return DEFAULT_PLATFORM_ID;
         }
     }
+
+    function readStoredJson(key) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    const recordParams = parseRecordParams(window.location.search);
+    // 从排课总览带入的平台只在本标签生效，不改写全局当前平台
+    let pagePlatformId = recordParams?.platform ? normalizePlatformId(recordParams.platform) : null;
 
     function getPlatformDisplayName(platformId) {
         const resolvedByConfig = window.APP_MEETING_CONFIG?.getPlatformDisplayName?.(platformId);
@@ -571,15 +652,26 @@
         }
 
         try {
-            const resp = await fetch('./schedule.html', { cache: 'no-store' });
-            if (resp.ok) {
-                const html = await resp.text();
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                const configText = doc.getElementById('schedule-config')?.textContent || '{}';
-                const config = JSON.parse(configText);
-                (config.entries || []).forEach((entry) => {
-                    addStudent(entry?.student, entry?.platform);
-                });
+            const cachedBaseStudents = readStoredJson(BASE_STUDENTS_STORAGE_KEY);
+            if (Array.isArray(cachedBaseStudents)) {
+                cachedBaseStudents.forEach((entry) => addStudent(entry?.student, entry?.platform));
+            }
+            if (!cachedBaseStudents) {
+                const resp = await fetch('./schedule.html', { cache: 'no-store' });
+                if (resp.ok) {
+                    const html = await resp.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const configText = doc.getElementById('schedule-config')?.textContent || '{}';
+                    const config = JSON.parse(configText);
+                    (config.entries || []).forEach((entry) => {
+                        addStudent(entry?.student, entry?.platform);
+                    });
+                    try {
+                        localStorage.setItem(BASE_STUDENTS_STORAGE_KEY, JSON.stringify(buildBaseStudentList(config.entries)));
+                    } catch (_) {
+                        // 缓存失败下次仍会下载
+                    }
+                }
             }
         } catch (_) {
             // fallback below
@@ -596,6 +688,7 @@
 
         if (getCurrentPlatformId() !== platformId) return;
         const sorted = commonFunctions.filterLegacyStudents(Array.from(students.keys())).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+        const previousStudent = userNameSelect.value;
         userNameSelect.innerHTML = '';
         sorted.forEach((name) => {
             const opt = document.createElement('option');
@@ -603,6 +696,7 @@
             opt.textContent = name;
             userNameSelect.appendChild(opt);
         });
+        if (previousStudent && sorted.includes(previousStudent)) userNameSelect.value = previousStudent;
 
         if (sorted.length === 0 && platformId === 'zhixiaoyi') {
             window.APP_MEETING_CONFIG.showEmptyStudentOption(userNameSelect);
@@ -644,13 +738,17 @@
         }
         antiForgettingPlatformSelect.value = getCurrentPlatformId();
         antiForgettingPlatformSelect.addEventListener('change', async () => {
+            saveCurrentDraft();
             const next = normalizePlatformId(antiForgettingPlatformSelect.value);
+            pagePlatformId = null;
             localStorage.setItem(CURRENT_PLATFORM_STORAGE_KEY, next);
             await loadStudentOptions();
             clearFormFields();
             updateBfdExtraReviewFeeVisibility(next);
             renderReviewScheduleHint(next);
             refreshReviewScheduleForCurrentSelection();
+            restoreCurrentDraft();
+            syncAfterSelection(false);
         });
     }
 
@@ -756,6 +854,7 @@
         updateAddReviewWordInputButton();
     }
 
+    document.getElementById('userName').addEventListener('change', saveCurrentDraft);
     document.getElementById('userName').addEventListener('change', clearFormFields);
 
     // ── 复习计划核对功能 ──
@@ -1782,6 +1881,176 @@
     });
     document.getElementById('reviewTime').addEventListener('change', refreshReviewScheduleForCurrentSelection);
     document.getElementById('userName').addEventListener('change', refreshReviewScheduleForCurrentSelection);
+    document.getElementById('userName').addEventListener('change', () => {
+        restoreCurrentDraft();
+        syncAfterSelection(false);
+    });
+
+    const DRAFT_FIELD_SELECTOR = '.antiForgettingReviewWord, #antiForgettingForgetWord, #forgetWords, #pronounceWords, #keyLanguagePoints, #practiceArea, #bfdExtraReviewFeeCheckbox';
+    let activeDraftKey = '';
+
+    function getTodayYmd() {
+        return formatBeijingDateTimeLocal(new Date()).slice(0, 10);
+    }
+
+    function getCurrentDraftKey() {
+        const studentName = String(document.getElementById('userName')?.value || '').trim();
+        return studentName ? draftKey(studentName, getCurrentPlatformId()) : '';
+    }
+
+    function collectDraft() {
+        return {
+            reviewWords: getReviewWordInputs().map((input) => input.value),
+            forgetCount: document.getElementById('antiForgettingForgetWord').value,
+            forgetWords: document.getElementById('forgetWords').value,
+            pronounceWords: document.getElementById('pronounceWords').value,
+            keyLanguagePoints: document.getElementById('keyLanguagePoints').value,
+            practiceArea: document.getElementById('practiceArea').value,
+            bfdExtraFee: document.getElementById('bfdExtraReviewFeeCheckbox').checked
+        };
+    }
+
+    function saveCurrentDraft() {
+        if (!activeDraftKey) return;
+        try {
+            const store = saveDraft(readStoredJson(DRAFTS_STORAGE_KEY), getTodayYmd(), activeDraftKey, collectDraft());
+            localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(store));
+        } catch (_) {
+            // 存储失败只是不暂存，不影响填写和反馈
+        }
+    }
+
+    function restoreCurrentDraft() {
+        activeDraftKey = getCurrentDraftKey();
+        const draft = activeDraftKey ? loadDraft(readStoredJson(DRAFTS_STORAGE_KEY), getTodayYmd(), activeDraftKey) : null;
+        if (!draft) return false;
+        const reviewWords = Array.isArray(draft.reviewWords) ? draft.reviewWords : [];
+        const filledCount = reviewWords.reduce((count, value, index) => (String(value ?? '').trim() ? index + 1 : count), 0);
+        const visibleCount = getReviewWordInputs().filter((input) => !input.hidden).length;
+        if (filledCount > visibleCount) ensureReviewWordInputCount(filledCount);
+        getReviewWordInputs().forEach((input, index) => {
+            if (index < reviewWords.length && !input.hidden) input.value = reviewWords[index] ?? '';
+        });
+        document.getElementById('antiForgettingForgetWord').value = draft.forgetCount ?? '0';
+        document.getElementById('forgetWords').value = draft.forgetWords ?? '';
+        document.getElementById('pronounceWords').value = draft.pronounceWords ?? '';
+        document.getElementById('keyLanguagePoints').value = draft.keyLanguagePoints ?? '';
+        document.getElementById('practiceArea').value = draft.practiceArea ?? '';
+        const feeCheckbox = document.getElementById('bfdExtraReviewFeeCheckbox');
+        if (!document.getElementById('bfdExtraReviewFeeContainer').hidden) feeCheckbox.checked = Boolean(draft.bfdExtraFee);
+        return true;
+    }
+
+    function getStudentOptionNames() {
+        return Array.from(document.getElementById('userName').options).map((option) => option.value).filter(Boolean);
+    }
+
+    function selectStudent(name) {
+        const select = document.getElementById('userName');
+        const matched = pickStudentOption(getStudentOptionNames(), name, normalizeStudentName);
+        if (matched) {
+            select.value = matched;
+            return matched;
+        }
+        // 名单里没有时临时加入（与排课总览是同一个人），避免选错人
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+        select.value = name;
+        return name;
+    }
+
+    function renderTodaySwitcher() {
+        const container = document.getElementById('todayReviewSwitcher');
+        const today = getTodayYmd();
+        const reviews = readTodayReviews(readStoredJson(TODAY_REVIEWS_STORAGE_KEY), today);
+        container.hidden = reviews.length === 0;
+        if (!reviews.length) {
+            container.innerHTML = '';
+            return;
+        }
+        const drafts = readStoredJson(DRAFTS_STORAGE_KEY);
+        const optionNames = getStudentOptionNames();
+        const selected = String(document.getElementById('userName').value || '').trim();
+        const platformId = getCurrentPlatformId();
+        container.innerHTML = '<span class="switcher-title">今日抗遗忘</span>';
+        reviews.forEach((review) => {
+            const reviewPlatform = normalizePlatformId(review.platform);
+            const optionName = pickStudentOption(optionNames, review.name, normalizeStudentName) || review.name;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.student = review.name;
+            button.dataset.platform = reviewPlatform;
+            button.dataset.clock = review.clock;
+            button.classList.toggle('active', optionName === selected && reviewPlatform === platformId);
+            button.title = `${review.name} · ${getPlatformDisplayName(reviewPlatform)} · ${Number(review.books) || 0} 册`;
+            button.textContent = review.name;
+            const clock = document.createElement('span');
+            clock.className = 'switcher-clock';
+            clock.textContent = review.clock;
+            button.appendChild(clock);
+            if (hasDraft(drafts, today, draftKey(optionName, reviewPlatform))) {
+                const filled = document.createElement('span');
+                filled.className = 'switcher-filled';
+                filled.textContent = '✓已填';
+                button.appendChild(filled);
+            }
+            container.appendChild(button);
+        });
+    }
+
+    function syncAfterSelection(focusForgetWords) {
+        const studentName = String(document.getElementById('userName').value || '').trim();
+        document.title = studentName ? `抗遗忘 · ${studentName}` : '抗遗忘复习';
+        renderTodaySwitcher();
+        if (focusForgetWords) document.getElementById('forgetWords').focus();
+    }
+
+    async function applyRecordSelection({ student, platform, time }) {
+        saveCurrentDraft();
+        if (platform) {
+            const nextPlatform = normalizePlatformId(platform);
+            pagePlatformId = nextPlatform;
+            antiForgettingPlatformSelect.value = nextPlatform;
+            await loadStudentOptions();
+            updateBfdExtraReviewFeeVisibility(nextPlatform);
+            renderReviewScheduleHint(nextPlatform);
+        }
+        selectStudent(student);
+        if (time) document.getElementById('reviewTime').value = time;
+        clearFormFields();
+        refreshReviewScheduleForCurrentSelection();
+        restoreCurrentDraft();
+        syncAfterSelection(true);
+    }
+
+    document.getElementById('todayReviewSwitcher').addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-student]');
+        if (!button) return;
+        const { student, platform, clock } = button.dataset;
+        const today = getTodayYmd();
+        window.history.replaceState(null, '', buildRecordUrl({ name: student, platform, date: today, clock }));
+        applyRecordSelection({ student, platform, time: `${today}T${clock}` });
+    });
+
+    const draftFieldsRoot = document.querySelector('.container');
+    draftFieldsRoot.addEventListener('input', (event) => {
+        if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) saveCurrentDraft();
+    });
+    draftFieldsRoot.addEventListener('change', (event) => {
+        if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) {
+            saveCurrentDraft();
+            renderTodaySwitcher();
+        }
+    });
+    draftFieldsRoot.addEventListener('focusout', (event) => {
+        if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) {
+            saveCurrentDraft();
+            renderTodaySwitcher();
+        }
+    });
+    window.addEventListener('pagehide', saveCurrentDraft);
 
     commonFunctions.addRightClickPasteEvent(document.getElementById('forgetWords'));
     commonFunctions.addRightClickPasteEvent(document.getElementById('pronounceWords'));
@@ -1796,8 +2065,14 @@
     setReviewScheduleExpanded(false);
     renderReviewScheduleHint(getCurrentPlatformId());
     loadStudentOptions().then(() => {
+        if (recordParams) {
+            selectStudent(recordParams.student);
+            if (recordParams.time) document.getElementById('reviewTime').value = recordParams.time;
+        }
         syncBfdExtraReviewFeeDefault();
         refreshReviewScheduleForCurrentSelection();
+        restoreCurrentDraft();
+        syncAfterSelection(Boolean(recordParams));
     });
 </script>
 </body>
