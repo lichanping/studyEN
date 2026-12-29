@@ -160,6 +160,26 @@ test('今日名单：按平台分组排序，组内有复习在前；册数=命�
     assert.deepEqual(summary, { total: 6, reviewStudents: 4, books: 5, noReviewStudents: 2, platformOnlyStudents: [] });
 });
 
+test('看板排序：同一平台按预设时间升序，未设置时间排最后，其他平台仍保持分组', () => {
+    const rows = [
+        { key: '小红|baifendii', name: '小红', platform: 'baifendii' },
+        { key: '小明|lixiaolaila', name: '小明', platform: 'lixiaolaila' },
+        { key: '小周|baifendii', name: '小周', platform: 'baifendii' },
+        { key: '小蓝|baifendii', name: '小蓝', platform: 'baifendii' },
+        { key: '小紫|baifendii', name: '小紫', platform: 'baifendii' }
+    ];
+    const presets = {
+        '小红|baifendii': '22:00',
+        '小蓝|baifendii': '21:30',
+        '小紫|baifendii': '22:00'
+    };
+
+    const sorted = board.sortRowsByPresetTime(rows, presets);
+
+    assert.deepEqual(sorted.map((row) => row.name), ['小明', '小蓝', '小红', '小紫', '小周']);
+    assert.deepEqual(rows.map((row) => row.name), ['小红', '小明', '小周', '小蓝', '小紫'], '不应修改原名单顺序');
+});
+
 test('会议通知文案：复用排课页抗遗忘通知内容，会议号由调用方按平台传入', () => {
     const message = board.buildReviewNoticeMessage('19:30', '#腾讯会议：684-1587-8369');
     assert.equal(message, '【抗遗忘温馨提醒-19:30】\n' +
