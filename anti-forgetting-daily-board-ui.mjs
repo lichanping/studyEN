@@ -40,10 +40,11 @@ import {
     removeMonitoredStudent,
     restoreMonitoredStudent,
     buildDailyReview,
+    sortRowsByPresetTime,
     formatReviewHit,
     buildReviewNoticeMessage,
     addMinutesToClock
-} from './anti-forgetting-daily-board.mjs?v=20261227-7';
+} from './anti-forgetting-daily-board.mjs?v=20261229-1';
 
 export { buildReviewNoticeMessage };
 
@@ -287,6 +288,9 @@ export function mountDailyReviewBoard({
             return;
         }
         const { pending, settled } = splitBoardRows(rows, (row) => getRowState(row, date));
+        const presets = loadPresets();
+        const sortedPending = sortRowsByPresetTime(pending, presets);
+        const sortedSettled = sortRowsByPresetTime(settled, presets);
         let previousPlatform = '';
         const renderFullRow = (row, settledRow) => {
             const groupClass = !settledRow && previousPlatform && previousPlatform !== row.platform ? ' daily-review-group-start' : '';
@@ -322,11 +326,29 @@ export function mountDailyReviewBoard({
         const divider = settled.length
             ? `<tr class="daily-review-settled-divider"><td colspan="6">已处理 · ${settled.length} 人</td></tr>`
             : '';
-        const body = pending.map((row) => renderFullRow(row, false)).join('') + divider + settled.map(renderSettledRow).join('');
+        const body = sortedPending.map((row) => renderFullRow(row, false)).join('') + divider + sortedSettled.map(renderSettledRow).join('');
         tableEl.innerHTML = `<table class="quota-result-table daily-review-table">
             <thead><tr><th>学员</th><th>平台</th><th>今日复习</th><th>来源课</th><th>复习时间</th><th>操作</th></tr></thead>
             <tbody>${body}</tbody>
         </table>`;
+    }
+
+    function reorderPresetRows(editedRow, presets) {
+        const settled = editedRow.classList.contains('daily-review-settled');
+        const renderedRows = new Map(Array.from(tableEl.querySelectorAll('tbody tr[data-key]'))
+            .filter((row) => row.classList.contains('daily-review-settled') === settled)
+            .map((row) => [row.dataset.key, row]));
+        const sorted = sortRowsByPresetTime(currentRows.filter((row) => renderedRows.has(row.key)), presets);
+        const body = editedRow.parentElement;
+        let next = settled ? null : tableEl.querySelector('.daily-review-settled-divider');
+        for (let index = sorted.length - 1; index >= 0; index--) {
+            const { key, platform } = sorted[index];
+            const row = renderedRows.get(key);
+            // Keep the native time input in place so selecting or typing minutes keeps focus.
+            if (row !== editedRow && row.nextElementSibling !== next) body.insertBefore(row, next);
+            row.classList.toggle('daily-review-group-start', !settled && index > 0 && sorted[index - 1].platform !== platform);
+            next = row;
+        }
     }
 
     function renderRulesEditor() {
@@ -642,10 +664,13 @@ export function mountDailyReviewBoard({
         storage.setItem(PRESET_TIMES_STORAGE_KEY, JSON.stringify(presets));
         input.classList.toggle('set', Boolean(presets[key]));
         const row = currentRows.find((item) => item.key === key);
-        const cell = input.closest('tr')?.querySelector('.daily-review-action');
-        if (row && cell) cell.innerHTML = renderAction(row, getTargetDate());
+        const editedRow = input.closest('tr');
+        const cell = editedRow.querySelector('.daily-review-action');
+        const date = getTargetDate();
+        if (row && cell) cell.innerHTML = renderAction(row, date);
+        reorderPresetRows(editedRow, presets);
         autoCollapse = false;
-        if (currentSummary) renderSummary(getTargetDate(), currentSummary);
+        if (currentSummary) renderSummary(date, currentSummary);
     });
     if (durationInput) {
         durationInput.value = String(normalizeReviewDuration(storage.getItem(REVIEW_DURATION_STORAGE_KEY)));

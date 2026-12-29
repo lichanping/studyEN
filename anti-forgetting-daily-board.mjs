@@ -263,6 +263,18 @@ function platformRank(platformId) {
     return index === -1 ? PLATFORM_ORDER.length : index;
 }
 
+export function sortRowsByPresetTime(rows, presets) {
+    return (Array.isArray(rows) ? rows : []).slice().sort((left, right) => {
+        const platformDifference = platformRank(left.platform) - platformRank(right.platform);
+        if (platformDifference) return platformDifference;
+        const leftClock = normalizePresetClock(presets?.[left.key]);
+        const rightClock = normalizePresetClock(presets?.[right.key]);
+        if (!leftClock) return rightClock ? 1 : 0;
+        if (!rightClock) return -1;
+        return leftClock.localeCompare(rightClock);
+    });
+}
+
 export function buildDailyReview({ entries, overrides, rules, date, getClassStats, isExcluded, normalizeName = (name) => name, platformReviews }) {
     const students = collectMonitoredStudents(entries, { overrides, isExcluded, normalizeName });
     const target = parseYmd(date);
