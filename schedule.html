@@ -1228,8 +1228,12 @@
         .daily-review-schedule-card .daily-review-schedule-tag { background: none; color: #7a4fa0; padding: 0; }
         .daily-review-schedule-card .daily-review-schedule-tag::before { content: "● "; }
         .daily-review-schedule-card .daily-review-platform { background: none; border: none; padding: 0; }
-        .daily-review-after-line { flex: 0 0 100%; margin: 2px 0 0 4px; padding-left: 10px; border-left: 3px solid rgba(122, 79, 160, 0.45); font-size: 12.5px; color: #5a4a6b; }
+        .daily-review-after-line { display: flex; align-items: center; gap: 6px; flex: 0 0 100%; margin: 2px 0 0 4px; padding-left: 10px; border-left: 3px solid rgba(122, 79, 160, 0.45); font-size: 12.5px; color: #5a4a6b; }
         .daily-review-after-line::before { content: "● "; color: #7a4fa0; }
+        .daily-review-record-link { flex: none; padding: 3px 10px; border: 1px solid #7a4fa0; border-radius: 7px; background: #7a4fa0; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.4; text-decoration: none; white-space: nowrap; cursor: pointer; }
+        .daily-review-record-link:hover { background: #8d61b5; border-color: #8d61b5; }
+        .daily-review-after-line .daily-review-record-link { margin-left: auto; padding: 1px 8px; font-size: 12px; }
+        .daily-review-schedule-card > .daily-review-record-link { margin-left: 8px; }
         .lesson-platform { font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
         .lesson-platform.platform-lixiaolaila { color: #a0650c; }
         .lesson-platform.platform-baifendii { color: #2f5d9b; }
@@ -3654,7 +3658,15 @@ sourceId: 上课记录唯一标识（用于去重）</span>
 </script>
 <script type="module">
     import * as commonFunctions from './commonFunctions.js?v=20260802-1';
-    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261229-1';
+    import { mountDailyReviewBoard } from './anti-forgetting-daily-board-ui.mjs?v=20261229-2';
+    import { BASE_STUDENTS_STORAGE_KEY, buildBaseStudentList } from './anti-forgetting-quick-entry.mjs?v=20261229-1';
+
+    try {
+        const baseConfig = JSON.parse(document.getElementById("schedule-config").textContent || "{}");
+        localStorage.setItem(BASE_STUDENTS_STORAGE_KEY, JSON.stringify(buildBaseStudentList(baseConfig.entries)));
+    } catch (_) {
+        // 缓存仅用于抗遗忘页提速，失败时抗遗忘页会自行下载排课页
+    }
 
     document.getElementById("navigateToFormalClass").addEventListener("click", commonFunctions.navigateToFormalClass);
     document.getElementById("navigateToTiyanClass").addEventListener("click", commonFunctions.navigateToTiyanClass);

@@ -45,6 +45,12 @@ import {
     buildReviewNoticeMessage,
     addMinutesToClock
 } from './anti-forgetting-daily-board.mjs?v=20261229-1';
+import {
+    RECORD_TAB_NAME,
+    TODAY_REVIEWS_STORAGE_KEY,
+    buildRecordUrl,
+    buildTodayReviewsSnapshot
+} from './anti-forgetting-quick-entry.mjs?v=20261229-1';
 
 export { buildReviewNoticeMessage };
 
@@ -107,6 +113,11 @@ function readJson(storage, key) {
 
 function sameOffsets(left, right) {
     return formatReviewOffsets(left) === formatReviewOffsets(right);
+}
+
+function renderRecordLink(review, date) {
+    const href = buildRecordUrl({ name: review.name, platform: review.platform, date, clock: review.clock });
+    return `<a class="daily-review-record-link" href="${escapeHtml(href)}" target="${RECORD_TAB_NAME}" title="在抗遗忘页记录 ${escapeHtml(review.name)}">记录 ↗</a>`;
 }
 
 export function mountDailyReviewBoard({
@@ -505,6 +516,7 @@ export function mountDailyReviewBoard({
         const actions = `<button type="button" class="action-btn notice" data-action="schedule-notify" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">发送通知</button>
             <button type="button" class="action-btn" data-action="schedule-remove" data-date="${escapeHtml(date)}" data-key="${escapeHtml(review.key)}">移除</button>`;
         const conflictText = conflict ? `<span class="daily-review-tag warn" title="与 ${escapeHtml(conflict.student)} ${conflict.start}–${conflict.end} 重叠">⚠️ 与${escapeHtml(conflict.student)}重叠</span>` : '';
+        const recordLink = date === getTargetDate() ? renderRecordLink(review, date) : '';
         card.innerHTML = `<div class="class-main">
             <span class="time">${escapeHtml(review.clock)}</span>
             <span class="daily-review-schedule-tag">抗遗忘</span>
@@ -515,6 +527,7 @@ export function mountDailyReviewBoard({
             ${conflictText}
             <span class="daily-review-past-label"></span>
         </div>
+        ${recordLink}
         <div class="daily-review-card-actions">${actions}</div>`;
         return card;
     }
@@ -545,6 +558,13 @@ export function mountDailyReviewBoard({
                 normalizeName
             }) : [];
             const reviews = [...copiedReviews, ...afterLessonReviews];
+            if (date && date === getTargetDate()) {
+                try {
+                    storage.setItem(TODAY_REVIEWS_STORAGE_KEY, JSON.stringify(buildTodayReviewsSnapshot(date, reviews)));
+                } catch (_) {
+                    // 快照只是抗遗忘页切换条的数据源，写入失败不影响排课页
+                }
+            }
             renderTitlePill(list, reviews);
             if (!reviews.length) {
                 if (!list.children.length) list.innerHTML = '<div class="empty">这一天没有排课。</div>';
@@ -558,7 +578,7 @@ export function mountDailyReviewBoard({
                 const line = document.createElement('div');
                 line.className = 'daily-review-after-line';
                 line.dataset.reviewKey = review.key;
-                line.textContent = `${review.clock}–${addMinutesToClock(review.clock, review.duration)} 抗遗忘 ${Number(review.books) || 0} 册 · 课后`;
+                line.innerHTML = `<span>${escapeHtml(`${review.clock}–${addMinutesToClock(review.clock, review.duration)} 抗遗忘 ${Number(review.books) || 0} 册 · 课后`)}</span>${renderRecordLink(review, date)}`;
                 lesson.element.appendChild(line);
             });
             planReviewCards(lessons, copiedReviews).forEach((item) => {
@@ -681,6 +701,7 @@ export function mountDailyReviewBoard({
         });
     }
     scheduleLists.forEach((list) => list.addEventListener('click', async (event) => {
+        if (event.target.closest('a')) return;
         const button = event.target.closest('button[data-action^="schedule-"]');
         const pastCard = event.target.closest('.daily-review-schedule-card.lesson-past');
         if (!button && pastCard) {
