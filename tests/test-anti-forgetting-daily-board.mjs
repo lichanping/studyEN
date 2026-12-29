@@ -180,6 +180,71 @@ test('看板排序：同一平台按预设时间升序，未设置时间排最�
     assert.deepEqual(rows.map((row) => row.name), ['小红', '小明', '小周', '小蓝', '小紫'], '不应修改原名单顺序');
 });
 
+test('看板：修改预设时间后立即重排，不移走正在编辑的行；重新挂载仍使用保存的时间', async () => {
+    const { mountDailyReviewBoard } = await import('../anti-forgetting-daily-board-ui.mjs');
+    const storage = new Map([[board.PRESET_TIMES_STORAGE_KEY, JSON.stringify({
+        'A|baifendii': '22:00', 'B|baifendii': '22:30', 'C|baifendii': '23:00'
+    })]]);
+    let change;
+    let rows;
+    const movedRows = [];
+    const tbody = {
+        insertBefore(row, next) {
+            movedRows.push(row);
+            rows.splice(rows.indexOf(row), 1);
+            rows.splice(next ? rows.indexOf(next) : rows.length, 0, row);
+        }
+    };
+    const element = () => ({ addEventListener() {}, classList: { toggle() {} } });
+    const table = {
+        ...element(),
+        set innerHTML(html) {
+            rows = Array.from(html.matchAll(/<tr class="[^"]*" data-key="([^"]+)"/g), ([, key]) => ({
+                dataset: { key },
+                classList: { contains: () => false, toggle() {} },
+                parentElement: tbody,
+                querySelector: () => ({}),
+                get nextElementSibling() { return rows[rows.indexOf(this) + 1] ?? null; }
+            }));
+        },
+        querySelectorAll: () => rows,
+        querySelector: () => null
+    };
+    const elements = {
+        dailyReviewBoard: { ...element(), addEventListener(type, handler) { if (type === 'change') change = handler; } },
+        dailyReviewTable: table,
+        dailyReviewSummary: {},
+        dailyReviewPlatformStatus: element(),
+        dailyReviewListEditor: { hidden: true }
+    };
+    const options = {
+        document: { getElementById: (id) => elements[id] },
+        storage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+        getEntries: () => ['A', 'B', 'C'].map((student) => ({ student, platform: 'baifendii', course: '单词' })),
+        meetingConfig: { studentDataKey: (key) => key, getAntiForgettingMeetingIdByPlatform: () => '100' },
+        aliasApi: null, copyText: null, showCopied: null, showToast: null, fetchImpl: null,
+        today: () => '2026-12-29'
+    };
+    const previousWindow = globalThis.window;
+    globalThis.window = { addEventListener() {}, dispatchEvent() {} };
+    try {
+        mountDailyReviewBoard(options);
+        const edited = rows[2];
+        const input = { ...element(), value: '21:30', dataset: edited.dataset, closest: () => edited };
+        change({ target: { closest: () => input } });
+        const expected = ['C|baifendii', 'A|baifendii', 'B|baifendii'];
+        assert.deepEqual(rows.map((row) => row.dataset.key), expected, '不用点击刷新就应按新时间排序');
+        assert.equal(rows[0], edited);
+        assert.ok(!movedRows.includes(edited), '应保留原输入节点及焦点');
+
+        mountDailyReviewBoard(options);
+        assert.deepEqual(rows.map((row) => row.dataset.key), expected);
+    } finally {
+        if (previousWindow === undefined) delete globalThis.window;
+        else globalThis.window = previousWindow;
+    }
+});
+
 test('会议通知文案：复用排课页抗遗忘通知内容，会议号由调用方按平台传入', () => {
     const message = board.buildReviewNoticeMessage('19:30', '#腾讯会议：684-1587-8369');
     assert.equal(message, '【抗遗忘温馨提醒-19:30】\n' +
