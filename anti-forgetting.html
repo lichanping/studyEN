@@ -2000,6 +2000,25 @@
         });
     }
 
+    function refreshSwitcherFilledMarks() {
+        const drafts = readStoredJson(DRAFTS_STORAGE_KEY);
+        const today = getTodayYmd();
+        const optionNames = getStudentOptionNames();
+        document.querySelectorAll('#todayReviewSwitcher button[data-student]').forEach((button) => {
+            const optionName = pickStudentOption(optionNames, button.dataset.student, normalizeStudentName) || button.dataset.student;
+            const filled = hasDraft(drafts, today, draftKey(optionName, button.dataset.platform));
+            const mark = button.querySelector('.switcher-filled');
+            if (filled && !mark) {
+                const span = document.createElement('span');
+                span.className = 'switcher-filled';
+                span.textContent = '✓已填';
+                button.appendChild(span);
+            } else if (!filled && mark) {
+                mark.remove();
+            }
+        });
+    }
+
     function syncAfterSelection(focusForgetWords) {
         const studentName = String(document.getElementById('userName').value || '').trim();
         document.title = studentName ? `抗遗忘 · ${studentName}` : '抗遗忘复习';
@@ -2038,16 +2057,17 @@
     draftFieldsRoot.addEventListener('input', (event) => {
         if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) saveCurrentDraft();
     });
+    // 失焦发生在点击切换条的 mousedown 时，这里重建按钮会让 click 丢失，所以只就地更新标记
     draftFieldsRoot.addEventListener('change', (event) => {
         if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) {
             saveCurrentDraft();
-            renderTodaySwitcher();
+            refreshSwitcherFilledMarks();
         }
     });
     draftFieldsRoot.addEventListener('focusout', (event) => {
         if (event.target.closest?.(DRAFT_FIELD_SELECTOR)) {
             saveCurrentDraft();
-            renderTodaySwitcher();
+            refreshSwitcherFilledMarks();
         }
     });
     window.addEventListener('pagehide', saveCurrentDraft);

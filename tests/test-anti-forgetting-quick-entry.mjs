@@ -141,3 +141,14 @@ test('抗遗忘页：读取链接参数、今日切换条、按学员暂存草�
     assert.ok(!html.includes('切换学员会自动清空表单'), '说明文字不再写「切换学员会自动清空表单」');
     assert.match(html, /切换学员会自动暂存已填内容（当天有效）/);
 });
+
+test('切换条点一次就切换：输入框失焦/变更时只就地更新「✓已填」，不重建按钮（否则 mousedown 后按钮被替换，click 丢失）', () => {
+    const html = source('anti-forgetting.html');
+    assert.match(html, /function refreshSwitcherFilledMarks\(/);
+    const listeners = html.slice(html.indexOf("draftFieldsRoot.addEventListener('change'"), html.indexOf("window.addEventListener('pagehide'"));
+    assert.ok(listeners.includes("draftFieldsRoot.addEventListener('focusout'"), '仍在失焦时保存草稿');
+    assert.ok(!listeners.includes('renderTodaySwitcher()'), '失焦/变更时不能重建切换条按钮');
+    assert.match(listeners, /refreshSwitcherFilledMarks\(\)/);
+    const refresh = html.slice(html.indexOf('function refreshSwitcherFilledMarks('), html.indexOf('function syncAfterSelection('));
+    assert.ok(!/innerHTML\s*=/.test(refresh), '就地更新标记，不替换按钮节点');
+});
