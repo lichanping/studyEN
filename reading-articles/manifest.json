@@ -1,6 +1,71 @@
 {
-  "generatedAt": "2026-12-26T16:03:32.213Z",
+  "generatedAt": "2027-01-01T15:09:48.035Z",
   "albums": [
+    {
+      "id": "nineSection",
+      "title": "九段衔接阅读精选",
+      "abbr": "JD",
+      "folder": "user_data/!【定制】九段衔接阅读精选",
+      "count": 8,
+      "articles": [
+        {
+          "album": "nineSection",
+          "title": "1_The Earth Is Always Changing（地球一直在变化）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/1_The Earth Is Always Changing（地球一直在变化）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/1_The Earth Is Always Changing（地球一直在变化）.mp3",
+          "order": 1
+        },
+        {
+          "album": "nineSection",
+          "title": "2_Hair Loss and Why We Have Hair（脱发以及我们为什么会有头发）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/2_Hair Loss and Why We Have Hair（脱发以及我们为什么会有头发）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/2_Hair Loss and Why We Have Hair（脱发以及我们为什么会有头发）.mp3",
+          "order": 2
+        },
+        {
+          "album": "nineSection",
+          "title": "3_The Development of Western Mealtime Manners（西方用餐礼仪的发展历程）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/3_The Development of Western Mealtime Manners（西方用餐礼仪的发展历程）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/3_The Development of Western Mealtime Manners（西方用餐礼仪的发展历程）.mp3",
+          "order": 3
+        },
+        {
+          "album": "nineSection",
+          "title": "4_The Meaning of Success to Teenagers（成功对于青少年的意义）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/4_The Meaning of Success to Teenagers（成功对于青少年的意义）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/4_The Meaning of Success to Teenagers（成功对于青少年的意义）.mp3",
+          "order": 4
+        },
+        {
+          "album": "nineSection",
+          "title": "5_The Problem of Short Sight（近视问题）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/5_The Problem of Short Sight（近视问题）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/5_The Problem of Short Sight（近视问题）.mp3",
+          "order": 5
+        },
+        {
+          "album": "nineSection",
+          "title": "6_Modern and Ancient Education in China（中国现代和古代教育）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/6_Modern and Ancient Education in China（中国现代和古代教育）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/6_Modern and Ancient Education in China（中国现代和古代教育）.mp3",
+          "order": 6
+        },
+        {
+          "album": "nineSection",
+          "title": "7_Develop Modern Vocational Education in China（发展中国的现代职业教育）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/7_Develop Modern Vocational Education in China（发展中国的现代职业教育）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/7_Develop Modern Vocational Education in China（发展中国的现代职业教育）.mp3",
+          "order": 7
+        },
+        {
+          "album": "nineSection",
+          "title": "8_Hydrogen-Powered Trains（氢动力火车）",
+          "textPath": "user_data/!【定制】九段衔接阅读精选/8_Hydrogen-Powered Trains（氢动力火车）.txt",
+          "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/8_Hydrogen-Powered Trains（氢动力火车）.mp3",
+          "order": 8
+        }
+      ]
+    },
     {
       "id": "adv20",
       "title": "高级中阶阅读20篇",

@@ -11,7 +11,7 @@ from tool_generate_xls import get_sub_folder_path
 class TextToSpeechConverter:
     NUMBERED_PARAGRAPH_PATTERN = re.compile(r"^\s*【\d+】\s*(.+?)\s*$")
     CJK_PATTERN = re.compile(r"[\u4e00-\u9fff]")
-    SECTION_STOP_PATTERN = re.compile(r"^\s*(主旨大意|文章大意|中心思想|长难句|重点词汇|词汇|答案|解析|参考译文|参考答案)\s*[:：]?")
+    SECTION_STOP_PATTERN = re.compile(r"^\s*(主旨大意|文章大意|中心思想|长难句|重点词汇|词汇|答案|解析|参考译文|参考答案|第[一二三四五六七八九十\d]+段段落大意|段落大意)\s*[:：]?")
     HEADER_SKIP_PATTERN = re.compile(r"^\s*(训前准备原文|原文|阅读原文)\s*$")
     TRANSLATION_HEADER_PATTERN = re.compile(r"^\s*(?:---\s*中文翻译\s*---|【中文翻译】)\s*$")
     CJK_PAREN_SEGMENT_PATTERN = re.compile(r"[（(]([^）)]*[\u4e00-\u9fff][^）)]*)[）)]")
@@ -68,6 +68,10 @@ class TextToSpeechConverter:
 
             has_cjk = bool(self.CJK_PATTERN.search(line))
             has_latin = bool(re.search(r"[A-Za-z]", line))
+
+            # 以中文为主的行是译文，其中夹带的英文专有名词不朗读
+            if has_cjk and len(self.CJK_PATTERN.findall(line)) > len(re.findall(r"[A-Za-z]", line)):
+                continue
 
             if has_latin and has_cjk:
                 glosses = [item.strip() for item in self.CJK_PAREN_SEGMENT_PATTERN.findall(line) if item.strip()]
