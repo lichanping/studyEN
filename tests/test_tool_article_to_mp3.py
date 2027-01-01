@@ -117,3 +117,46 @@ def test_extract_numbered_english_article_ignores_numbered_chinese_translation()
         "Gillian Lynne never did well in school as a child.\n"
         "Everyone is special."
     )
+
+
+def test_extract_english_article_stops_at_paragraph_summary_section():
+    converter = TextToSpeechConverter()
+    text = """Are you short-sighted? People who offer these services often say they can cure it.
+However, you will no longer see advertisements like this before long.
+你近视吗？然而，不久之后，你就不会再看到这样的广告了。
+
+第一段段落大意：
+减少或治愈近视的宣传。
+
+语法点：
+ “who offer these services or products”是定语从句。
+
+重要语言点：
+have sb. do sth. 让某人做某事
+eye massage 眼部按摩
+"""
+
+    result = converter.extract_english_article(text)
+
+    assert result == (
+        "Are you short-sighted? People who offer these services often say they can cure it.\n"
+        "However, you will no longer see advertisements like this before long."
+    )
+
+
+def test_extract_english_article_skips_translation_line_with_english_names():
+    converter = TextToSpeechConverter()
+    text = """The trains, called Coradia iLint trains, are built by Alstom.
+The city of Frankfurt has already ordered 27 trains.
+这些火车被称为Coradia iLint列车，由法国阿尔斯通公司制造。法兰克福已经订购了27列Coradia iLint火车。
+
+第一段段落大意：
+首条氢动力火车线路在德国正式运行。
+"""
+
+    result = converter.extract_english_article(text)
+
+    assert result == (
+        "The trains, called Coradia iLint trains, are built by Alstom.\n"
+        "The city of Frankfurt has already ordered 27 trains."
+    )
