@@ -14,8 +14,13 @@ const {
 
 function testBuildAlbumTabsShouldExposeConfiguredAlbumsWithAbbr() {
     const tabs = buildAlbumTabs(ALBUM_CONFIG);
-    assert.strictEqual(tabs.length, 7);
-    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["R20", "R50", "W25", "CJ", "ZK", "WC", "GY"]);
+    assert.strictEqual(tabs.length, 8);
+    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["JD", "R20", "R50", "W25", "CJ", "ZK", "WC", "GY"]);
+
+    const nineSectionAlbum = tabs.find((item) => item.id === "nineSection");
+    assert.ok(nineSectionAlbum, "九段衔接阅读精选 album should be exposed");
+    assert.strictEqual(nineSectionAlbum.title, "九段衔接阅读精选");
+    assert.strictEqual(nineSectionAlbum.folder, "user_data/!【定制】九段衔接阅读精选");
 
     const advancedAlbum = tabs.find((item) => item.id === "adv20");
     assert.ok(advancedAlbum, "高级中阶阅读20篇 album should be exposed");
@@ -73,9 +78,20 @@ function testManifestShouldIncludeAllAdvancedReadingArticles() {
     const album = manifest.albums.find((item) => item.id === "adv20");
 
     assert.ok(album, "高级中阶阅读20篇 should be present in manifest");
-    assert.strictEqual(manifest.albums[0].id, "adv20");
+    assert.strictEqual(manifest.albums[1].id, "adv20");
     assert.strictEqual(album.count, 20);
     assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 20 }, (_, index) => index + 1));
+}
+
+function testManifestShouldPinNineSectionAlbumFirst() {
+    const manifestPath = path.resolve(__dirname, "../reading-articles/manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const album = manifest.albums[0];
+
+    assert.strictEqual(album.id, "nineSection", "九段衔接阅读精选 should be the first tab");
+    assert.strictEqual(album.count, 8);
+    assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 8 }, (_, index) => index + 1));
+    assert.ok(album.articles.every((item) => item.audioPath), "every article should have an MP3");
 }
 
 function testBuildShareUrlShouldAttachAlbumAndArticle() {
@@ -126,6 +142,7 @@ function run() {
     testBuildArticleEntriesShouldKeepOnlyTxtAudioPairsAndSortByChapter();
     testManifestShouldIncludeAllMidClozeArticles();
     testManifestShouldIncludeAllAdvancedReadingArticles();
+    testManifestShouldPinNineSectionAlbumFirst();
     testBuildShareUrlShouldAttachAlbumAndArticle();
     testFilterArticlesShouldMatchTitleCaseInsensitive();
     testBuildProgressKeyShouldBeStable();

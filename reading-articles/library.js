@@ -1,5 +1,11 @@
 const ALBUM_CONFIG = [
     {
+        id: "nineSection",
+        abbr: "JD",
+        title: "九段衔接阅读精选",
+        folder: "user_data/!【定制】九段衔接阅读精选",
+    },
+    {
         id: "adv20",
         abbr: "R20",
         title: "高级中阶阅读20篇",
