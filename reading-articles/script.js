@@ -10,6 +10,7 @@
         manifest: null,
         activeAlbumId: "",
         activeArticleTitle: "",
+        articleRequestId: 0,
         searchQuery: "",
     };
 
@@ -149,6 +150,7 @@
 
     async function setActiveArticle(title, options = {}) {
         const shouldAutoPlay = Boolean(options.autoPlay);
+        const requestId = ++state.articleRequestId;
         state.activeArticleTitle = title;
         renderList();
 
@@ -156,16 +158,20 @@
         if (!article) return;
 
         els.articleTitle.textContent = article.title;
+        els.articleContent.textContent = "加载中…";
         els.articleAudio.src = `${toRootAssetUrl(article.audioPath)}?v=${AUDIO_ASSET_VERSION}`;
         els.articleAudio.load();
 
         const textRes = await fetch(toRootAssetUrl(article.textPath));
+        if (requestId !== state.articleRequestId) return;
         if (!textRes.ok) {
             els.articleContent.textContent = "文章加载失败。";
             return;
         }
 
-        els.articleContent.textContent = await textRes.text();
+        const text = await textRes.text();
+        if (requestId !== state.articleRequestId) return;
+        els.articleContent.textContent = text;
         syncUrl(article.title);
 
         if (shouldAutoPlay) {
