@@ -14,8 +14,13 @@ const {
 
 function testBuildAlbumTabsShouldExposeConfiguredAlbumsWithAbbr() {
     const tabs = buildAlbumTabs(ALBUM_CONFIG);
-    assert.strictEqual(tabs.length, 8);
-    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["JD", "R20", "R50", "W25", "CJ", "ZK", "WC", "GY"]);
+    assert.strictEqual(tabs.length, 9);
+    assert.deepStrictEqual(tabs.map((item) => item.abbr), ["JD", "SW", "R20", "R50", "W25", "CJ", "ZK", "WC", "GY"]);
+
+    const newsClozeAlbum = tabs.find((item) => item.id === "advNewsCloze16");
+    assert.ok(newsClozeAlbum, "高阶时文完形填空16篇 album should be exposed");
+    assert.strictEqual(newsClozeAlbum.title, "高阶时文完形填空16篇");
+    assert.strictEqual(newsClozeAlbum.folder, "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇");
 
     const nineSectionAlbum = tabs.find((item) => item.id === "nineSection");
     assert.ok(nineSectionAlbum, "九段衔接阅读精选 album should be exposed");
@@ -78,7 +83,7 @@ function testManifestShouldIncludeAllAdvancedReadingArticles() {
     const album = manifest.albums.find((item) => item.id === "adv20");
 
     assert.ok(album, "高级中阶阅读20篇 should be present in manifest");
-    assert.strictEqual(manifest.albums[1].id, "adv20");
+    assert.strictEqual(manifest.albums[2].id, "adv20");
     assert.strictEqual(album.count, 20);
     assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 20 }, (_, index) => index + 1));
 }
@@ -91,6 +96,17 @@ function testManifestShouldPinNineSectionAlbumFirst() {
     assert.strictEqual(album.id, "nineSection", "九段衔接阅读精选 should be the first tab");
     assert.strictEqual(album.count, 8);
     assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 8 }, (_, index) => index + 1));
+    assert.ok(album.articles.every((item) => item.audioPath), "every article should have an MP3");
+}
+
+function testManifestShouldIncludeAllAdvancedNewsClozeArticles() {
+    const manifestPath = path.resolve(__dirname, "../reading-articles/manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const album = manifest.albums[1];
+
+    assert.strictEqual(album.id, "advNewsCloze16", "高阶时文完形填空16篇 should follow the pinned nine-section tab");
+    assert.strictEqual(album.count, 16);
+    assert.deepStrictEqual(album.articles.map((item) => item.order), Array.from({ length: 16 }, (_, index) => index + 1));
     assert.ok(album.articles.every((item) => item.audioPath), "every article should have an MP3");
 }
 
@@ -143,6 +159,7 @@ function run() {
     testManifestShouldIncludeAllMidClozeArticles();
     testManifestShouldIncludeAllAdvancedReadingArticles();
     testManifestShouldPinNineSectionAlbumFirst();
+    testManifestShouldIncludeAllAdvancedNewsClozeArticles();
     testBuildShareUrlShouldAttachAlbumAndArticle();
     testFilterArticlesShouldMatchTitleCaseInsensitive();
     testBuildProgressKeyShouldBeStable();

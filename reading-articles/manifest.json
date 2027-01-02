@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:09:48.035Z",
+  "generatedAt": "2027-01-02T04:42:47.359Z",
   "albums": [
     {
       "id": "nineSection",
@@ -63,6 +63,127 @@
           "textPath": "user_data/!【定制】九段衔接阅读精选/8_Hydrogen-Powered Trains（氢动力火车）.txt",
           "audioPath": "user_data/!【定制】九段衔接阅读精选/audio/8_Hydrogen-Powered Trains（氢动力火车）.mp3",
           "order": 8
+        }
+      ]
+    },
+    {
+      "id": "advNewsCloze16",
+      "title": "高阶时文完形填空16篇",
+      "abbr": "SW",
+      "folder": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇",
+      "count": 16,
+      "articles": [
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 1 When the Wedding Invitation Arrives at the Wrong Address（当婚礼请柬送错地址时）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 1 When the Wedding Invitation Arrives at the Wrong Address（当婚礼请柬送错地址时）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 1 When the Wedding Invitation Arrives at the Wrong Address（当婚礼请柬送错地址时）.mp3",
+          "order": 1
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 2 One on One With a Tiger（与老虎的一对一）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 2 One on One With a Tiger（与老虎的一对一）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 2 One on One With a Tiger（与老虎的一对一）.mp3",
+          "order": 2
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 3 I Became a Mascot for My Father（我成了父亲的吉祥物）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 3 I Became a Mascot for My Father（我成了父亲的吉祥物）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 3 I Became a Mascot for My Father（我成了父亲的吉祥物）.mp3",
+          "order": 3
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 4 Learning to Say No（学会说不）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 4 Learning to Say No（学会说不）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 4 Learning to Say No（学会说不）.mp3",
+          "order": 4
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 5 A Ginger Walks Into My Home and My Heart（一只橘猫走进了我的家，也走进了我的心）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 5 A Ginger Walks Into My Home and My Heart（一只橘猫走进了我的家，也走进了我的心）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 5 A Ginger Walks Into My Home and My Heart（一只橘猫走进了我的家，也走进了我的心）.mp3",
+          "order": 5
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 6 Taking Exercise for Joy（以运动为乐）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 6 Taking Exercise for Joy（以运动为乐）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 6 Taking Exercise for Joy（以运动为乐）.mp3",
+          "order": 6
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 7 I Want to Pursue My Dream, but My Parents...（我想追求自己的梦想，但我的父母……）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 7 I Want to Pursue My Dream, but My Parents...（我想追求自己的梦想，但我的父母……）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 7 I Want to Pursue My Dream, but My Parents...（我想追求自己的梦想，但我的父母……）.mp3",
+          "order": 7
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 8 Pick Up the Phone, Please（请接电话）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 8 Pick Up the Phone, Please（请接电话）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 8 Pick Up the Phone, Please（请接电话）.mp3",
+          "order": 8
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 9 An Epic Journey to the Top of the World（一次通往世界之巅的史诗之旅）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 9 An Epic Journey to the Top of the World（一次通往世界之巅的史诗之旅）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 9 An Epic Journey to the Top of the World（一次通往世界之巅的史诗之旅）.mp3",
+          "order": 9
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 10 Starting Schools Later Leads to Fewer “Zombies”（推迟上课时间让学生精力充沛）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 10 Starting Schools Later Leads to Fewer “Zombies”（推迟上课时间让学生精力充沛）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 10 Starting Schools Later Leads to Fewer “Zombies”（推迟上课时间让学生精力充沛）.mp3",
+          "order": 10
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 11 What It Felt Like to Almost Die（差点死掉的感觉）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 11 What It Felt Like to Almost Die（差点死掉的感觉）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 11 What It Felt Like to Almost Die（差点死掉的感觉）.mp3",
+          "order": 11
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 12 What Is Staycation-（什么是“本地度假”-）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 12 What Is Staycation-（什么是“本地度假”-）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 12 What Is Staycation-（什么是“本地度假”-）.mp3",
+          "order": 12
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 13 If Language Tells Us Who We Are, Then Who Am I-（如果语言代表了我们的身份，那我是谁-）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 13 If Language Tells Us Who We Are, Then Who Am I-（如果语言代表了我们的身份，那我是谁-）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 13 If Language Tells Us Who We Are, Then Who Am I-（如果语言代表了我们的身份，那我是谁-）.mp3",
+          "order": 13
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 14 The Rabbit Hole of Free Stuff（免费物品的兔子洞)",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 14 The Rabbit Hole of Free Stuff（免费物品的兔子洞).txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 14 The Rabbit Hole of Free Stuff（免费物品的兔子洞).mp3",
+          "order": 14
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 15 A School That Teaches “Unteachable” Students（一所教“差生”的学校 ）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 15 A School That Teaches “Unteachable” Students（一所教“差生”的学校 ）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 15 A School That Teaches “Unteachable” Students（一所教“差生”的学校 ）.mp3",
+          "order": 15
+        },
+        {
+          "album": "advNewsCloze16",
+          "title": "Chapter 16 The Best Way to Brush Your Teeth（刷牙的最佳方法）",
+          "textPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/Chapter 16 The Best Way to Brush Your Teeth（刷牙的最佳方法）.txt",
+          "audioPath": "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇/audio/Chapter 16 The Best Way to Brush Your Teeth（刷牙的最佳方法）.mp3",
+          "order": 16
         }
       ]
     },
