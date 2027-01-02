@@ -80,7 +80,7 @@ The most common injury was lower leg fractures （骨折）.
 
 def test_extract_english_article_stops_at_translation_marker_for_english_only_mvp():
     converter = TextToSpeechConverter()
-    for translation_marker in ("--- 中文翻译 ---", "【中文翻译】"):
+    for translation_marker in ("--- 中文翻译 ---", "【中文翻译】", "--中文翻译--", "------中文翻译"):
         text = f"""Have you ever drunk the water directly from a river?
 The water was cool and sweet.
 
@@ -116,6 +116,25 @@ def test_extract_numbered_english_article_ignores_numbered_chinese_translation()
     assert result == (
         "Gillian Lynne never did well in school as a child.\n"
         "Everyone is special."
+    )
+
+
+def test_extract_numbered_english_article_stops_at_dash_translation_marker():
+    converter = TextToSpeechConverter()
+    text = """【1】Only when I almost died did I learn to live.
+【2】And life is too precious.
+
+------中文翻译
+
+【1】直到差点死掉，我才学会生活。
+【2】而生命太宝贵了。
+"""
+
+    result = converter.extract_english_article(text)
+
+    assert result == (
+        "Only when I almost died did I learn to live.\n"
+        "And life is too precious."
     )
 
 

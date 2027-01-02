@@ -6,6 +6,12 @@ const ALBUM_CONFIG = [
         folder: "user_data/!【定制】九段衔接阅读精选",
     },
     {
+        id: "advNewsCloze16",
+        abbr: "SW",
+        title: "高阶时文完形填空16篇",
+        folder: "user_data/!【5.0】高阶一段-时文阅读_完形填空_16篇",
+    },
+    {
         id: "adv20",
         abbr: "R20",
         title: "高级中阶阅读20篇",
