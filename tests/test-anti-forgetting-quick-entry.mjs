@@ -73,6 +73,30 @@ test('草稿：按学员+平台保存当天内容；隔天保存时清掉前一�
     assert.equal(quick.hasDraft(cleared, '2026-12-29', key), false);
 });
 
+test('草稿：表单内容是前一天填的（页面隔夜未关/浏览器恢复表单），今天保存时不能记成今天的草稿', () => {
+    const key = quick.draftKey('杨开迪', 'baifendii');
+    const lastNight = { reviewWords: ['46', '45'], forgetCount: '5', forgetWords: 'steadily', pronounceWords: 'thief', keyLanguagePoints: '', practiceArea: '', bfdExtraFee: false };
+    const yesterdayStore = { date: '2027-01-01', drafts: { [key]: lastNight } };
+
+    const store = quick.saveDraft(yesterdayStore, '2027-01-02', key, lastNight, '2027-01-01');
+    assert.equal(quick.hasDraft(store, '2027-01-02', key), false, '昨晚的内容不能让今天显示 ✓已填');
+
+    const todayStore = { date: '2027-01-02', drafts: { '何浩然|lixiaolaila': lastNight } };
+    assert.deepEqual(quick.saveDraft(todayStore, '2027-01-02', key, lastNight, '2027-01-01'), todayStore, '也不影响今天其他学员的草稿');
+    assert.equal(quick.hasDraft(quick.saveDraft(null, '2027-01-02', key, lastNight, '2027-01-02'), '2027-01-02', key), true, '当天填写照常保存');
+});
+
+test('抗遗忘页：表单内容绑定填写日期；跨天后不暂存旧内容，回到页面时清空旧表单', () => {
+    const html = source('anti-forgetting.html');
+    const save = html.slice(html.indexOf('function saveCurrentDraft('), html.indexOf('function restoreCurrentDraft('));
+    assert.match(save, /saveDraft\([^;]*activeDraftDate\)/, '保存时带上表单内容的日期');
+    const restore = html.slice(html.indexOf('function restoreCurrentDraft('), html.indexOf('function getStudentOptionNames('));
+    assert.match(restore, /activeDraftDate = /, '载入学员时记下表单所属日期');
+    const init = html.slice(html.indexOf('loadStudentOptions().then(() => {'));
+    assert.ok(init.indexOf('clearFormFields()') > -1 && init.indexOf('clearFormFields()') < init.indexOf('restoreCurrentDraft()'), '首次载入先清掉浏览器恢复的旧表单值');
+    assert.match(html, /addEventListener\('visibilitychange', resetFormIfDayChanged\)/, '隔夜回到页面时清空旧表单');
+});
+
 test('选中学员：优先同名，其次别名；都没有返回空串', () => {
     assert.equal(quick.pickStudentOption(['小明哥', '杨开迪'], '杨开迪', normalizeName), '杨开迪');
     assert.equal(quick.pickStudentOption(['小明哥', '杨开迪'], '小明', normalizeName), '小明哥');

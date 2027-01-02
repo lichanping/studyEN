@@ -500,7 +500,7 @@
         pickStudentOption,
         readTodayReviews,
         saveDraft
-    } from './anti-forgetting-quick-entry.mjs?v=20261229-1';
+    } from './anti-forgetting-quick-entry.mjs?v=20270102-1';
 
     const SCHEDULE_CONFIG_OVERRIDE_KEY = 'schedule-config-override-v1';
     const CUSTOM_STUDENTS_STORAGE_KEY = 'custom-students-v1';
@@ -1888,6 +1888,7 @@
 
     const DRAFT_FIELD_SELECTOR = '.antiForgettingReviewWord, #antiForgettingForgetWord, #forgetWords, #pronounceWords, #keyLanguagePoints, #practiceArea, #bfdExtraReviewFeeCheckbox';
     let activeDraftKey = '';
+    let activeDraftDate = '';
 
     function getTodayYmd() {
         return formatBeijingDateTimeLocal(new Date()).slice(0, 10);
@@ -1913,8 +1914,8 @@
     function saveCurrentDraft() {
         if (!activeDraftKey) return;
         try {
-            const store = saveDraft(readStoredJson(DRAFTS_STORAGE_KEY), getTodayYmd(), activeDraftKey, collectDraft());
-            localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(store));
+            const store = saveDraft(readStoredJson(DRAFTS_STORAGE_KEY), getTodayYmd(), activeDraftKey, collectDraft(), activeDraftDate);
+            if (store) localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(store));
         } catch (_) {
             // 存储失败只是不暂存，不影响填写和反馈
         }
@@ -1922,6 +1923,7 @@
 
     function restoreCurrentDraft() {
         activeDraftKey = getCurrentDraftKey();
+        activeDraftDate = getTodayYmd();
         const draft = activeDraftKey ? loadDraft(readStoredJson(DRAFTS_STORAGE_KEY), getTodayYmd(), activeDraftKey) : null;
         if (!draft) return false;
         const reviewWords = Array.isArray(draft.reviewWords) ? draft.reviewWords : [];
@@ -2072,6 +2074,15 @@
     });
     window.addEventListener('pagehide', saveCurrentDraft);
 
+    function resetFormIfDayChanged() {
+        if (document.visibilityState === 'hidden' || !activeDraftDate || activeDraftDate === getTodayYmd()) return;
+        clearFormFields();
+        restoreCurrentDraft();
+        renderTodaySwitcher();
+    }
+    document.addEventListener('visibilitychange', resetFormIfDayChanged);
+    window.addEventListener('focus', resetFormIfDayChanged);
+
     commonFunctions.addRightClickPasteEvent(document.getElementById('forgetWords'));
     commonFunctions.addRightClickPasteEvent(document.getElementById('pronounceWords'));
     commonFunctions.addRightClickPasteEvent(document.getElementById('keyLanguagePoints'));
@@ -2091,6 +2102,7 @@
         }
         syncBfdExtraReviewFeeDefault();
         refreshReviewScheduleForCurrentSelection();
+        clearFormFields();
         restoreCurrentDraft();
         syncAfterSelection(Boolean(recordParams));
     });

@@ -51,7 +51,9 @@ export function isDraftEmpty(draft) {
     return !hasReviewWords && !hasForgetCount && !hasText && !draft.bfdExtraFee;
 }
 
-export function saveDraft(store, date, key, draft) {
+export function saveDraft(store, date, key, draft, formDate = date) {
+    // 表单内容不是当天填的（页面隔夜未关、浏览器恢复表单），不能记成当天的草稿
+    if (formDate !== date) return store;
     const drafts = store?.date === date ? { ...(store.drafts || {}) } : {};
     if (isDraftEmpty(draft)) delete drafts[key];
     else drafts[key] = draft;
