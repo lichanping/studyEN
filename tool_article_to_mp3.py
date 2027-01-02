@@ -13,7 +13,7 @@ class TextToSpeechConverter:
     CJK_PATTERN = re.compile(r"[\u4e00-\u9fff]")
     SECTION_STOP_PATTERN = re.compile(r"^\s*(主旨大意|文章大意|中心思想|长难句|重点词汇|词汇|答案|解析|参考译文|参考答案|第[一二三四五六七八九十\d]+段段落大意|段落大意)\s*[:：]?")
     HEADER_SKIP_PATTERN = re.compile(r"^\s*(训前准备原文|原文|阅读原文)\s*$")
-    TRANSLATION_HEADER_PATTERN = re.compile(r"^\s*(?:---\s*中文翻译\s*---|【中文翻译】)\s*$")
+    TRANSLATION_HEADER_PATTERN = re.compile(r"^\s*(?:-{2,}\s*中文翻译\s*-*|【中文翻译】)\s*$")
     CJK_PAREN_SEGMENT_PATTERN = re.compile(r"[（(]([^）)]*[\u4e00-\u9fff][^）)]*)[）)]")
 
     def __init__(self, voice_name=None, rate="-10%"):
